@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Xtream Codes panels are frequently served over plain HTTP with a
+    user-supplied host, so cleartext traffic must stay allowed for all
+    domains rather than a fixed allow-list.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

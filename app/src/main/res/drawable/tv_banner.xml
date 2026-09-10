@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 320x180dp TV launcher banner (leanback spec). Mark-only, no wordmark —
+     VectorDrawable has no text support, and a hand-traced "NXP" wordmark
+     wasn't worth the complexity for a row-icon this small. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <path android:pathData="M0,0h320v180h-320z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="40" android:startY="0"
+                android:endX="280" android:endY="180"
+                android:startColor="#3D3785"
+                android:endColor="#1C193F" />
+        </aapt:attr>
+    </path>
+    <group
+        android:pivotX="54" android:pivotY="54"
+        android:scaleX="1.818" android:scaleY="1.818"
+        android:translateX="106" android:translateY="36">
+        <path
+            android:pathData="M43,32h22a11,11 0,0 1,11 11v22a11,11 0,0 1,-11 11h-22a11,11 0,0 1,-11 -11v-22a11,11 0,0 1,11 -11z"
+            android:fillColor="#00000000"
+            android:strokeWidth="4.2">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="32" android:startY="32"
+                    android:endX="76" android:endY="76"
+                    android:startColor="#5DF5DA"
+                    android:endColor="#21E6C1" />
+            </aapt:attr>
+        </path>
+        <path android:pathData="M48,43L67,54L48,65Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="48" android:startY="43"
+                    android:endX="67" android:endY="65"
+                    android:startColor="#5DF5DA"
+                    android:endColor="#21E6C1" />
+            </aapt:attr>
+        </path>
+    </group>
+</vector>

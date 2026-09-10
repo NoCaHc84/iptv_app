@@ -1,0 +1,72 @@
+<resources>
+    <string name="app_name">NXP</string>
+
+    <!-- Nav / shell -->
+    <string name="nav_home">Inicio</string>
+    <string name="nav_live">En vivo</string>
+    <string name="nav_guide">Guía</string>
+    <string name="nav_movies">Películas</string>
+    <string name="nav_series">Series</string>
+    <string name="nav_favorites">Favoritos</string>
+    <string name="nav_recently_viewed">Vistos recientemente</string>
+    <string name="favorites_empty">Aún no tenés favoritos. Marcá canales, películas o series con la estrella para verlos acá.</string>
+    <string name="nav_settings">Ajustes</string>
+    <string name="nav_logout">Cerrar sesión</string>
+
+    <!-- Login -->
+    <string name="login_server_label">URL del servidor (host:puerto)</string>
+    <string name="login_user_label">Usuario</string>
+    <string name="login_pass_label">Contraseña</string>
+    <string name="login_remember">Recordar sesión</string>
+    <string name="login_connect">Conectar</string>
+    <string name="login_connecting">Conectando…</string>
+    <string name="login_fill_fields">Completa todos los campos</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Ajustes</string>
+    <string name="settings_section_appearance">Apariencia</string>
+    <string name="settings_theme">Tema</string>
+    <string name="settings_language">Idioma de la app</string>
+    <string name="settings_section_playback">Reproducción</string>
+    <string name="settings_subtitles_default">Subtítulos activados por defecto</string>
+    <string name="settings_pip">Imagen en imagen (PiP)</string>
+    <string name="settings_section_guide">Guía y listas</string>
+    <string name="settings_show_epg_in_list">Mostrar EPG en la lista de canales</string>
+    <string name="settings_recent_limit">Límite de "añadidos recientemente"</string>
+    <string name="settings_section_data">Datos</string>
+    <string name="settings_clear_favorites">Borrar todos los favoritos</string>
+    <string name="settings_auto_clear_cache">Auto-limpiar caché</string>
+    <string name="settings_clear_cache_now">Limpiar caché ahora</string>
+    <string name="settings_cache_cleared">Caché limpiada</string>
+    <string name="settings_section_parental">Control parental</string>
+    <string name="settings_pin_enable">Pedir PIN para abrir categorías de adultos / XXX</string>
+    <string name="settings_pin_set">Configurar PIN</string>
+    <string name="settings_section_about">Acerca de</string>
+    <string name="settings_version">Versión %1$s</string>
+    <string name="settings_section_refresh">Actualización de contenido</string>
+    <string name="settings_refresh_policy">Frecuencia de actualización</string>
+    <string name="settings_refresh_now">Actualizar contenido ahora</string>
+    <string name="settings_refresh_progress">Actualizando carpetas… (%1$d/%2$d)</string>
+    <string name="settings_refresh_done">Contenido actualizado</string>
+    <string name="refresh_always">Siempre al iniciar</string>
+    <string name="refresh_hourly">Cada hora</string>
+    <string name="refresh_weekly">Cada semana</string>
+    <string name="refresh_monthly">Cada mes</string>
+    <string name="settings_confirm_clear_favorites_title">¿Borrar todos los favoritos?</string>
+    <string name="settings_confirm_clear_favorites_body">Esta acción no se puede deshacer.</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_confirm">Confirmar</string>
+
+    <!-- Theme names -->
+    <string name="theme_cine_oscuro">Cine Oscuro</string>
+    <string name="theme_artico">Ártico</string>
+    <string name="theme_esmeralda">Esmeralda</string>
+
+    <!-- PIN lock -->
+    <string name="pin_enter_title">Ingresa el PIN</string>
+    <string name="pin_wrong">PIN incorrecto</string>
+    <string name="pin_set_title">Crear un PIN de 4 dígitos</string>
+    <string name="pin_confirm_title">Confirma el PIN</string>
+    <string name="pin_mismatch">Los PIN no coinciden</string>
+
+</resources>

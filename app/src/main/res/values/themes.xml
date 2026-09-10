@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.XtreamPlayer" parent="android:Theme.Material.NoActionBar" />
+
+    <style name="Theme.XtreamPlayer.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/bg_deep</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
+        <item name="postSplashScreenTheme">@style/Theme.XtreamPlayer</item>
+    </style>
+</resources>
