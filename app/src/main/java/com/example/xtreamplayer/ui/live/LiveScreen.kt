@@ -2,25 +2,27 @@
 
 package com.example.xtreamplayer.ui.live
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -31,10 +33,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,25 +49,29 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.xtreamplayer.R
 import com.example.xtreamplayer.data.local.AppSettingsState
-import com.example.xtreamplayer.data.model.EpgListing
 import com.example.xtreamplayer.data.model.LiveStream
 import com.example.xtreamplayer.data.repository.XtreamRepository
 import com.example.xtreamplayer.ui.common.GatedCategoryFlyout
+import com.example.xtreamplayer.ui.common.PinPromptDialog
 import com.example.xtreamplayer.ui.common.StateContent
 import com.example.xtreamplayer.ui.common.UiState
 import com.example.xtreamplayer.ui.common.ViewModelFactory
-import com.example.xtreamplayer.ui.common.decodeEpgText
 import com.example.xtreamplayer.ui.common.favoritesCategory
+import com.example.xtreamplayer.ui.common.isAdultStream
 import com.example.xtreamplayer.ui.common.isFavoritesCategory
 import com.example.xtreamplayer.ui.common.isRecentlyViewedCategory
+import com.example.xtreamplayer.ui.common.PinGraceState
 import com.example.xtreamplayer.ui.common.isSyntheticFolder
 import com.example.xtreamplayer.ui.common.recentlyViewedCategory
-import com.example.xtreamplayer.ui.common.rememberGatedPlay
 import com.example.xtreamplayer.ui.common.rememberSettingsRepository
 import com.example.xtreamplayer.ui.common.tvFocusableClickable
 import com.example.xtreamplayer.ui.player.AutoplayState
 import com.example.xtreamplayer.ui.player.ZapChannel
 import com.example.xtreamplayer.ui.player.ZapState
+import kotlinx.coroutines.launch
+
+/** Side-by-side preview + guide below this width; stacked (phone-style) under it. */
+private val WIDE_LAYOUT_THRESHOLD = 700.dp
 
 @Composable
 fun LiveScreen(
@@ -79,7 +87,11 @@ fun LiveScreen(
     val favoriteIds by viewModel.favoriteIds.collectAsState()
     val settings by settingsRepository.settingsFlow.collectAsState(initial = AppSettingsState())
     var flyoutVisible by remember { mutableStateOf(selectedCategory == null) }
-    val gatedPlay = rememberGatedPlay(onPlay)
+    var selectedStream by remember { mutableStateOf<LiveStream?>(null) }
+    var pendingSelection by remember { mutableStateOf<LiveStream?>(null) }
+    var pinError by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val wrongPinMessage = stringResource(R.string.pin_wrong)
     val favoritesLabel = stringResource(R.string.nav_favorites)
     val recentlyViewedLabel = stringResource(R.string.nav_recently_viewed)
     val categoriesWithFavorites = remember(categoriesState, favoritesLabel, recentlyViewedLabel) {
@@ -88,13 +100,45 @@ fun LiveScreen(
         } ?: categoriesState
     }
 
+    // Switching category invalidates whatever was selected for preview.
+    LaunchedEffect(selectedCategory?.categoryId) { selectedStream = null }
+
+    pendingSelection?.let { stream ->
+        PinPromptDialog(
+            title = stream.name,
+            error = pinError,
+            onSubmit = { pin ->
+                scope.launch {
+                    if (settingsRepository.verifyPin(pin)) {
+                        PinGraceState.markVerified()
+                        pendingSelection = null
+                        selectedStream = stream
+                    } else {
+                        pinError = wrongPinMessage
+                    }
+                }
+            },
+            onDismiss = { pendingSelection = null }
+        )
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(selectedCategory?.categoryName ?: "TV en vivo") },
                 navigationIcon = {
-                    IconButton(onClick = { flyoutVisible = true }) {
-                        Icon(Icons.Filled.Folder, contentDescription = "Carpetas")
+                    if (selectedCategory != null) {
+                        // A plain folder glyph reads as "open a folder", not "go
+                        // back" — swapping to the same arrow used everywhere else
+                        // in the app once there's actually somewhere to go back
+                        // to makes it recognizable without a second thought.
+                        IconButton(onClick = { flyoutVisible = true }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver a carpetas")
+                        }
+                    } else {
+                        IconButton(onClick = { flyoutVisible = true }) {
+                            Icon(Icons.Filled.Folder, contentDescription = "Carpetas")
+                        }
                     }
                 },
                 actions = {
@@ -118,30 +162,87 @@ fun LiveScreen(
                         }
                     }
                 ) { streams ->
-                    ChannelList(
-                        streams = streams,
-                        iconUrl = viewModel::iconUrl,
-                        epgFor = { stream -> viewModel.loadEpg(stream.streamId) },
-                        epgState = epgState,
-                        showEpg = settings.showEpgInChannelList,
-                        favoriteIds = favoriteIds,
-                        onToggleFavorite = viewModel::toggleFavorite,
-                        onPlay = { stream ->
+                    LaunchedEffect(streams) {
+                        if (selectedStream == null || streams.none { it.streamId == selectedStream?.streamId }) {
+                            selectedStream = streams.firstOrNull()
+                        }
+                    }
+                    LaunchedEffect(selectedStream?.streamId) {
+                        selectedStream?.let { viewModel.loadEpg(it.streamId) }
+                    }
+
+                    val onExpand: () -> Unit = {
+                        selectedStream?.let { stream ->
                             ZapState.channels = streams.map { ZapChannel(it.name, viewModel.streamUrl(it)) }
                             ZapState.currentIndex = streams.indexOf(stream)
                             AutoplayState.clear()
                             viewModel.recordRecentlyViewed(stream)
-                            // The Favorites/Recently-viewed folders mix channels from any category
-                            // (including adult ones) without themselves being adult-flagged, so gate
-                            // per item here — a real category was already vetted once at folder-open
-                            // time, so it plays directly.
-                            if (needsPerItemGate) {
-                                gatedPlay(stream.categoryId, stream.name, viewModel.streamUrl(stream))
-                            } else {
-                                onPlay(stream.name, viewModel.streamUrl(stream))
-                            }
+                            onPlay(stream.name, viewModel.streamUrl(stream))
                         }
-                    )
+                    }
+                    // Tapping the channel that's already the one showing in
+                    // the preview above is the same "I want this, full
+                    // screen" intent as tapping the preview itself — no need
+                    // to make the user reach up to the video box for it.
+                    val onSelect: (LiveStream) -> Unit = { stream ->
+                        if (stream.streamId == selectedStream?.streamId) {
+                            onExpand()
+                        } else if (needsPerItemGate && settings.pinEnabled && isAdultStream(stream.categoryId, stream.name) && !PinGraceState.isValid()) {
+                            pinError = null
+                            pendingSelection = stream
+                        } else {
+                            selectedStream = stream
+                        }
+                    }
+
+                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                        val isWide = maxWidth >= WIDE_LAYOUT_THRESHOLD
+                        Column(Modifier.fillMaxSize()) {
+                            if (isWide) {
+                                Row(Modifier.fillMaxWidth().height(220.dp)) {
+                                    LiveChannelPreview(
+                                        streamUrl = selectedStream?.let { viewModel.streamUrl(it) },
+                                        channelName = selectedStream?.name,
+                                        iconUrl = viewModel.iconUrl(selectedStream?.streamIcon),
+                                        onExpand = onExpand,
+                                        modifier = Modifier.weight(1.6f).fillMaxHeight()
+                                    )
+                                    if (settings.showEpgInChannelList) {
+                                        NowPlayingPanel(
+                                            channelName = selectedStream?.name,
+                                            epgState = epgState,
+                                            modifier = Modifier.weight(1f).fillMaxHeight()
+                                        )
+                                    }
+                                }
+                            } else {
+                                LiveChannelPreview(
+                                    streamUrl = selectedStream?.let { viewModel.streamUrl(it) },
+                                    channelName = selectedStream?.name,
+                                    iconUrl = viewModel.iconUrl(selectedStream?.streamIcon),
+                                    onExpand = onExpand,
+                                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                                )
+                                if (settings.showEpgInChannelList) {
+                                    NowPlayingPanel(
+                                        channelName = selectedStream?.name,
+                                        epgState = epgState,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+                            HorizontalDivider()
+                            ChannelList(
+                                streams = streams,
+                                iconUrl = viewModel::iconUrl,
+                                selectedStreamId = selectedStream?.streamId,
+                                favoriteIds = favoriteIds,
+                                onToggleFavorite = viewModel::toggleFavorite,
+                                onSelect = onSelect,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
                 }
             } else {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -175,94 +276,54 @@ fun LiveScreen(
 private fun ChannelList(
     streams: List<LiveStream>,
     iconUrl: (String?) -> String?,
-    epgFor: (LiveStream) -> Unit,
-    epgState: com.example.xtreamplayer.ui.common.UiState<List<EpgListing>>,
-    showEpg: Boolean,
+    selectedStreamId: String?,
     favoriteIds: Set<String>,
     onToggleFavorite: (LiveStream) -> Unit,
-    onPlay: (LiveStream) -> Unit
+    onSelect: (LiveStream) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    var expanded by remember { mutableStateOf<String?>(null) }
-
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
+    LazyColumn(modifier = modifier.fillMaxWidth()) {
         items(streams, key = { it.streamId }) { stream ->
-            Column {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .tvFocusableClickable { onPlay(stream) }
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    stream.num?.let { num ->
-                        Text(
-                            text = num.toString(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                            modifier = Modifier.width(32.dp)
-                        )
-                    }
-                    AsyncImage(
-                        model = iconUrl(stream.streamIcon),
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(40.dp)
-                    )
+            val isSelected = stream.streamId == selectedStreamId
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.background)
+                    .tvFocusableClickable { onSelect(stream) }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                stream.num?.let { num ->
                     Text(
-                        text = stream.name,
-                        modifier = Modifier
-                            .padding(start = 16.dp)
-                            .weight(1f)
+                        text = num.toString(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                        modifier = Modifier.width(32.dp)
                     )
-                    IconButton(onClick = { onToggleFavorite(stream) }) {
-                        val isFavorite = favoriteIds.contains(stream.streamId)
-                        Icon(
-                            imageVector = if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
-                            contentDescription = if (isFavorite) "Quitar de favoritos" else "Agregar a favoritos",
-                            tint = if (isFavorite) MaterialTheme.colorScheme.primary else LocalContentColor.current
-                        )
-                    }
-                    if (showEpg) {
-                        IconButton(onClick = {
-                            val isExpanding = expanded != stream.streamId
-                            expanded = if (isExpanding) stream.streamId else null
-                            if (isExpanding) epgFor(stream)
-                        }) {
-                            Text("EPG", style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
                 }
-                if (showEpg && expanded == stream.streamId) {
-                    EpgPreview(epgState)
-                }
-                HorizontalDivider()
-            }
-        }
-    }
-}
-
-@Composable
-private fun EpgPreview(state: com.example.xtreamplayer.ui.common.UiState<List<EpgListing>>) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        border = BorderStroke(0.dp, MaterialTheme.colorScheme.outline)
-    ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            StateContent(state) { listings ->
-                if (listings.isEmpty()) {
-                    Text("Sin información de programación", style = MaterialTheme.typography.bodySmall)
-                } else {
-                    listings.take(3).forEach { listing ->
-                        Text(
-                            decodeEpgText(listing.title),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
+                AsyncImage(
+                    model = iconUrl(stream.streamIcon),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(40.dp)
+                )
+                Text(
+                    text = stream.name,
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier
+                        .padding(start = 16.dp)
+                        .weight(1f)
+                )
+                IconButton(onClick = { onToggleFavorite(stream) }) {
+                    val isFavorite = favoriteIds.contains(stream.streamId)
+                    Icon(
+                        imageVector = if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+                        contentDescription = if (isFavorite) "Quitar de favoritos" else "Agregar a favoritos",
+                        tint = if (isFavorite) MaterialTheme.colorScheme.primary else LocalContentColor.current
+                    )
                 }
             }
+            HorizontalDivider()
         }
     }
 }

@@ -49,7 +49,8 @@ import com.example.xtreamplayer.ui.player.ZapState
 fun FavoritesScreen(
     repository: XtreamRepository,
     onPlay: (title: String, url: String) -> Unit,
-    onOpenSeries: (seriesId: String, title: String, categoryId: String?) -> Unit
+    onOpenSeries: (seriesId: String, title: String, categoryId: String?) -> Unit,
+    onOpenMovie: (movieId: String, title: String, categoryId: String?) -> Unit
 ) {
     LaunchedEffect(Unit) { ZapState.clear(); AutoplayState.clear() }
     val settingsRepository = rememberSettingsRepository()
@@ -98,11 +99,13 @@ fun FavoritesScreen(
                                 iconUrl = viewModel.iconUrl(favorite.iconPath),
                                 onRemove = { viewModel.toggleFavorite(favorite) },
                                 onClick = {
-                                    if (favorite.type == FavoriteType.SERIES) {
-                                        onOpenSeries(favorite.id, favorite.name, favorite.categoryId)
-                                    } else {
-                                        viewModel.recordRecentlyViewed(favorite)
-                                        gatedPlay(favorite.categoryId, favorite.name, viewModel.favoritePlaybackUrl(favorite))
+                                    when (favorite.type) {
+                                        FavoriteType.SERIES -> onOpenSeries(favorite.id, favorite.name, favorite.categoryId)
+                                        FavoriteType.VOD -> onOpenMovie(favorite.id, favorite.name, favorite.categoryId)
+                                        else -> {
+                                            viewModel.recordRecentlyViewed(favorite)
+                                            gatedPlay(favorite.categoryId, favorite.name, viewModel.favoritePlaybackUrl(favorite))
+                                        }
                                     }
                                 }
                             )

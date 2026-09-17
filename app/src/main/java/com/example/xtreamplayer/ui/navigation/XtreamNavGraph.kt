@@ -1,11 +1,15 @@
 package com.example.xtreamplayer.ui.navigation
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -13,21 +17,29 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.xtreamplayer.data.repository.XtreamRepository
 import com.example.xtreamplayer.ui.home.HomeScreen
+import com.example.xtreamplayer.ui.intro.IntroScreen
 import com.example.xtreamplayer.ui.login.LoginScreen
+import com.example.xtreamplayer.ui.player.MiniPlayerOverlay
+import com.example.xtreamplayer.ui.player.MiniPlayerState
 import com.example.xtreamplayer.ui.player.PlayerScreen
 import com.example.xtreamplayer.ui.search.SearchScreen
 import com.example.xtreamplayer.ui.series.SeriesQuickViewScreen
 import com.example.xtreamplayer.ui.settings.SettingsScreen
+import com.example.xtreamplayer.ui.vod.VodQuickViewScreen
 import java.net.URLDecoder
 import java.net.URLEncoder
 
 private object Routes {
     const val LOGIN = "login"
+    const val INTRO = "intro/{username}"
     const val HOME = "home"
     const val SETTINGS = "settings"
     const val SEARCH = "search"
     const val PLAYER = "player/{title}/{url}"
     const val SERIES_QUICK_VIEW = "seriesQuickView/{seriesId}/{title}/{categoryId}"
+    const val VOD_QUICK_VIEW = "vodQuickView/{movieId}/{title}/{categoryId}"
+
+    fun intro(username: String): String = "intro/${URLEncoder.encode(username, "UTF-8")}"
 
     fun player(title: String, url: String): String {
         val encodedTitle = URLEncoder.encode(title, "UTF-8")
@@ -40,6 +52,13 @@ private object Routes {
         val encodedTitle = URLEncoder.encode(title, "UTF-8")
         val encodedCategoryId = URLEncoder.encode(categoryId ?: "", "UTF-8")
         return "seriesQuickView/$encodedId/$encodedTitle/$encodedCategoryId"
+    }
+
+    fun vodQuickView(movieId: String, title: String, categoryId: String?): String {
+        val encodedId = URLEncoder.encode(movieId, "UTF-8")
+        val encodedTitle = URLEncoder.encode(title, "UTF-8")
+        val encodedCategoryId = URLEncoder.encode(categoryId ?: "", "UTF-8")
+        return "vodQuickView/$encodedId/$encodedTitle/$encodedCategoryId"
     }
 }
 
@@ -55,13 +74,32 @@ fun XtreamNavGraph(repository: XtreamRepository) {
 
     val destination = startDestination ?: return
 
-    NavHost(navController = navController, startDestination = destination) {
+    Box(Modifier.fillMaxSize()) {
+        NavHost(navController = navController, startDestination = destination) {
         composable(Routes.LOGIN) {
             LoginScreen(
                 repository = repository,
-                onLoginSuccess = {
-                    navController.navigate(Routes.HOME) {
+                onLoginSuccess = { username ->
+                    // Only a fresh login earns the intro — restoring an
+                    // existing session (see the LaunchedEffect above) skips
+                    // straight to Home so reopening the app never carries
+                    // this extra beat.
+                    navController.navigate(Routes.intro(username)) {
                         popUpTo(Routes.LOGIN) { inclusive = true }
+                    }
+                }
+            )
+        }
+        composable(
+            route = Routes.INTRO,
+            arguments = listOf(navArgument("username") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val username = URLDecoder.decode(backStackEntry.arguments?.getString("username") ?: "", "UTF-8")
+            IntroScreen(
+                username = username,
+                onFinished = {
+                    navController.navigate(Routes.HOME) {
+                        popUpTo(Routes.INTRO) { inclusive = true }
                     }
                 }
             )
@@ -71,6 +109,7 @@ fun XtreamNavGraph(repository: XtreamRepository) {
                 repository = repository,
                 onPlay = { title, url -> navController.navigate(Routes.player(title, url)) },
                 onOpenSeries = { seriesId, title, categoryId -> navController.navigate(Routes.seriesQuickView(seriesId, title, categoryId)) },
+                onOpenMovie = { movieId, title, categoryId -> navController.navigate(Routes.vodQuickView(movieId, title, categoryId)) },
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                 onOpenSearch = { navController.navigate(Routes.SEARCH) },
                 onLoggedOut = {
@@ -91,6 +130,7 @@ fun XtreamNavGraph(repository: XtreamRepository) {
                 repository = repository,
                 onPlay = { title, url -> navController.navigate(Routes.player(title, url)) },
                 onOpenSeries = { seriesId, title, categoryId -> navController.navigate(Routes.seriesQuickView(seriesId, title, categoryId)) },
+                onOpenMovie = { movieId, title, categoryId -> navController.navigate(Routes.vodQuickView(movieId, title, categoryId)) },
                 onBack = { navController.popBackStack() }
             )
         }
@@ -115,6 +155,26 @@ fun XtreamNavGraph(repository: XtreamRepository) {
             )
         }
         composable(
+            route = Routes.VOD_QUICK_VIEW,
+            arguments = listOf(
+                navArgument("movieId") { type = NavType.StringType },
+                navArgument("title") { type = NavType.StringType },
+                navArgument("categoryId") { type = NavType.StringType }
+            )
+        ) { backStackEntry ->
+            val movieId = URLDecoder.decode(backStackEntry.arguments?.getString("movieId") ?: "", "UTF-8")
+            val title = URLDecoder.decode(backStackEntry.arguments?.getString("title") ?: "", "UTF-8")
+            val categoryId = URLDecoder.decode(backStackEntry.arguments?.getString("categoryId") ?: "", "UTF-8").ifBlank { null }
+            VodQuickViewScreen(
+                repository = repository,
+                movieId = movieId,
+                title = title,
+                categoryId = categoryId,
+                onPlay = { movieTitle, url -> navController.navigate(Routes.player(movieTitle, url)) },
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable(
             route = Routes.PLAYER,
             arguments = listOf(
                 navArgument("title") { type = NavType.StringType },
@@ -130,5 +190,14 @@ fun XtreamNavGraph(repository: XtreamRepository) {
                 onBack = { navController.popBackStack() }
             )
         }
+    }
+
+        MiniPlayerOverlay(
+            modifier = Modifier.align(Alignment.BottomEnd),
+            onExpand = {
+                navController.navigate(Routes.player(MiniPlayerState.title, MiniPlayerState.url))
+                MiniPlayerState.clear()
+            }
+        )
     }
 }

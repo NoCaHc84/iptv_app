@@ -2,19 +2,25 @@
 
 package com.example.xtreamplayer.ui.series
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Folder
@@ -37,9 +43,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
 import com.example.xtreamplayer.R
 import com.example.xtreamplayer.data.model.Series
 import com.example.xtreamplayer.data.repository.XtreamRepository
@@ -92,12 +102,18 @@ fun SeriesScreen(
             TopAppBar(
                 title = { Text(title) },
                 navigationIcon = {
-                    if (selectedSeries != null) {
-                        IconButton(onClick = viewModel::clearSeriesSelection) {
+                    when {
+                        selectedSeries != null -> IconButton(onClick = viewModel::clearSeriesSelection) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
                         }
-                    } else {
-                        IconButton(onClick = { flyoutVisible = true }) {
+                        // A plain folder glyph reads as "open a folder", not "go
+                        // back" — swapping to the same arrow used everywhere else
+                        // in the app once there's actually somewhere to go back
+                        // to makes it recognizable without a second thought.
+                        selectedCategory != null -> IconButton(onClick = { flyoutVisible = true }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver a carpetas")
+                        }
+                        else -> IconButton(onClick = { flyoutVisible = true }) {
                             Icon(Icons.Filled.Folder, contentDescription = "Carpetas")
                         }
                     }
@@ -118,6 +134,7 @@ fun SeriesScreen(
                     SeriesDetail(
                         seriesName = selectedSeries!!.name,
                         info = info,
+                        posterUrl = viewModel.iconUrl(info.info?.cover ?: selectedSeries!!.cover),
                         onPlayEpisode = { episodeId, ext, episodeTitle ->
                             val url = viewModel.episodeUrl(episodeId, ext)
                             // Flattened in season order (matching the list on screen) so autoplay can
@@ -218,15 +235,67 @@ private fun SeriesGrid(
 internal fun SeriesDetail(
     seriesName: String,
     info: com.example.xtreamplayer.data.model.SeriesInfoResponse,
+    posterUrl: String? = null,
     onPlayEpisode: (episodeId: String, extension: String?, title: String) -> Unit
 ) {
     val episodesBySeason = info.episodes.orEmpty()
+    // Same "tap the carátula to start watching" gesture as movies — for a
+    // series that starts the first episode (season order), since there's no
+    // single stream a series cover maps to on its own.
+    val firstEpisode = episodesBySeason.entries.firstOrNull()?.value?.firstOrNull()
     Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(140.dp)
+                    .aspectRatio(2f / 3f)
+                    .then(
+                        if (firstEpisode != null) {
+                            Modifier.tvFocusableClickable(RoundedCornerShape(10.dp)) {
+                                onPlayEpisode(
+                                    firstEpisode.id,
+                                    firstEpisode.containerExtension,
+                                    firstEpisode.title ?: "$seriesName - ${firstEpisode.episodeNum}"
+                                )
+                            }
+                        } else {
+                            Modifier.clip(RoundedCornerShape(10.dp))
+                        }
+                    )
+            ) {
+                AsyncImage(
+                    model = posterUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                if (firstEpisode != null) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.55f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+                    }
+                }
+            }
+            Column {
+                Text(info.info?.name ?: seriesName, style = MaterialTheme.typography.titleLarge)
+                info.info?.genre?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                info.info?.cast?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 2) }
+            }
+        }
         info.info?.plot?.let {
             Text(
                 it,
                 style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(16.dp)
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
             )
         }
         LazyColumn(modifier = Modifier.fillMaxSize()) {

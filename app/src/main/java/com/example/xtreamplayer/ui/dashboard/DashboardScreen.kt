@@ -60,7 +60,8 @@ import com.example.xtreamplayer.ui.player.ZapState
 fun DashboardScreen(
     repository: XtreamRepository,
     onPlay: (title: String, url: String) -> Unit,
-    onOpenSeries: (seriesId: String, title: String, categoryId: String?) -> Unit
+    onOpenSeries: (seriesId: String, title: String, categoryId: String?) -> Unit,
+    onOpenMovie: (movieId: String, title: String, categoryId: String?) -> Unit
 ) {
     LaunchedEffect(Unit) { ZapState.clear(); AutoplayState.clear() }
     val settingsRepository = rememberSettingsRepository()
@@ -96,11 +97,7 @@ fun DashboardScreen(
                             title = heroMovie.name,
                             subtitle = "Añadida recientemente",
                             backdropUrl = viewModel.iconUrl(heroMovie.streamIcon),
-                            onPlay = {
-                                viewModel.ensureWatchEntry(heroMovie)
-                                viewModel.recordRecentlyViewed(heroMovie)
-                                gatedPlay(heroMovie.categoryId, heroMovie.name, viewModel.movieUrl(heroMovie))
-                            }
+                            onPlay = { onOpenMovie(heroMovie.streamId, heroMovie.name, heroMovie.categoryId) }
                         )
                     }
                 }
@@ -131,12 +128,13 @@ fun DashboardScreen(
                                     iconUrl = viewModel.iconUrl(favorite.iconPath),
                                     onRemove = { viewModel.toggleFavorite(favorite) },
                                     onClick = {
-                                        if (favorite.type == FavoriteType.SERIES) {
-                                            onOpenSeries(favorite.id, favorite.name, favorite.categoryId)
-                                        } else {
-                                            viewModel.ensureWatchEntry(favorite)
-                                            viewModel.recordRecentlyViewed(favorite)
-                                            gatedPlay(favorite.categoryId, favorite.name, viewModel.favoritePlaybackUrl(favorite))
+                                        when (favorite.type) {
+                                            FavoriteType.SERIES -> onOpenSeries(favorite.id, favorite.name, favorite.categoryId)
+                                            FavoriteType.VOD -> onOpenMovie(favorite.id, favorite.name, favorite.categoryId)
+                                            else -> {
+                                                viewModel.recordRecentlyViewed(favorite)
+                                                gatedPlay(favorite.categoryId, favorite.name, viewModel.favoritePlaybackUrl(favorite))
+                                            }
                                         }
                                     },
                                     modifier = Modifier.width(110.dp)
@@ -163,11 +161,7 @@ fun DashboardScreen(
                                                 FavoriteItem(FavoriteType.VOD, movie.streamId, movie.name, movie.streamIcon, movie.containerExtension, categoryId = movie.categoryId)
                                             )
                                         },
-                                        onClick = {
-                                            viewModel.ensureWatchEntry(movie)
-                                            viewModel.recordRecentlyViewed(movie)
-                                            gatedPlay(movie.categoryId, movie.name, viewModel.movieUrl(movie))
-                                        },
+                                        onClick = { onOpenMovie(movie.streamId, movie.name, movie.categoryId) },
                                         modifier = Modifier.width(110.dp)
                                     )
                                 }

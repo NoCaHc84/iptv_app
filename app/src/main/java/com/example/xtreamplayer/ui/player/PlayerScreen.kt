@@ -1,10 +1,11 @@
 package com.example.xtreamplayer.ui.player
 
-import android.app.Activity
-import android.app.PictureInPictureParams
 import android.net.Uri
-import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.ChevronRight
@@ -122,6 +124,11 @@ fun PlayerScreen(
     var isBuffering by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var tracks by remember { mutableStateOf(Tracks.EMPTY) }
+    // Mirrors PlayerView's own native controller visibility (tap/remote to
+    // show, auto-hides after a few seconds) so our back/settings buttons
+    // fade with the rest of the controls instead of sitting on screen
+    // permanently and covering the video.
+    var controlsVisible by remember { mutableStateOf(true) }
     var showSettingsMenu by remember { mutableStateOf(false) }
     var showAudioPicker by remember { mutableStateOf(false) }
     var showSubtitlePicker by remember { mutableStateOf(false) }
@@ -140,19 +147,20 @@ fun PlayerScreen(
     val settings by rememberSettingsRepository().settingsFlow.collectAsState(initial = AppSettingsState())
     val scope = rememberCoroutineScope()
 
-    // Prefer shrinking into PiP over closing the player outright, so a stray
-    // back press (or gesture) doesn't kill playback — same "leave it playing
-    // small" behavior as pressing Home already gets via PipState/onUserLeaveHint.
-    // Falls through to the normal onBack() when PiP isn't available/enabled/
-    // supported on this device.
-    BackHandler {
-        val enteredPip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            settings.pipEnabled &&
-            runCatching {
-                (context as? Activity)?.enterPictureInPictureMode(PictureInPictureParams.Builder().build()) ?: false
-            }.getOrDefault(false)
-        if (!enteredPip) onBack()
+    // Back press shrinks into the in-app mini-player instead of trying system
+    // PiP — some TV boxes/projectors don't support PiP reliably (or at all),
+    // while the mini-player is just a Compose overlay that works everywhere.
+    // System PiP is still used, separately, when the user leaves the app
+    // entirely (see onUserLeaveHint in MainActivity via PipState). Movies and
+    // series always reach this screen through a poster+info preview (VOD/
+    // series "quick view" or the category grid's own detail step), so
+    // whichever list started playback — or that preview screen — is what
+    // this pops back to.
+    val handleBack = {
+        MiniPlayerState.activate(currentTitle, currentUrl)
+        onBack()
     }
+    BackHandler(onBack = handleBack)
 
     // Not keyed on streamUrl: zapping mutates this same player's media item
     // in place (see playUrl below) rather than tearing down and recreating
@@ -279,6 +287,7 @@ fun PlayerScreen(
 
     DisposableEffect(Unit) {
         PipState.isPlaybackActive = true
+        MiniPlayerState.clear()
         onDispose { PipState.isPlaybackActive = false }
     }
 
@@ -331,6 +340,11 @@ fun PlayerScreen(
                     // We provide our own Audio/Subtitles picker, so the
                     // redundant native CC toggle would just be confusing.
                     setShowSubtitleButton(false)
+                    setControllerVisibilityListener(
+                        PlayerView.ControllerVisibilityListener { visibility ->
+                            controlsVisible = visibility == android.view.View.VISIBLE
+                        }
+                    )
                     // Swipe up/down to zap channels, live-TV only (ZapState
                     // is empty for VOD/series). Hooked as a raw touch
                     // listener directly on the native PlayerView — rather
@@ -370,14 +384,42 @@ fun PlayerScreen(
             )
         }
 
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(16.dp)
-                .background(Color.Black.copy(alpha = 0.45f))
+        // A visible back control, not just the hardware/gesture back press —
+        // on a TV remote or for a less tech-savvy viewer, "how do I get out
+        // of this" shouldn't depend on knowing the device's back gesture.
+        // Fades with the rest of the native controls (tap/remote to bring
+        // back) instead of permanently covering part of the video.
+        AnimatedVisibility(
+            visible = controlsVisible,
+            enter = fadeIn(tween(150)),
+            exit = fadeOut(tween(150)),
+            modifier = Modifier.align(Alignment.TopStart)
         ) {
-            IconButton(onClick = { showSettingsMenu = true }) {
-                Icon(Icons.Filled.Settings, contentDescription = "Ajustes del reproductor", tint = Color.White)
+            Row(
+                modifier = Modifier
+                    .padding(16.dp)
+                    .background(Color.Black.copy(alpha = 0.45f))
+            ) {
+                IconButton(onClick = handleBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver", tint = Color.White)
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = controlsVisible,
+            enter = fadeIn(tween(150)),
+            exit = fadeOut(tween(150)),
+            modifier = Modifier.align(Alignment.TopEnd)
+        ) {
+            Row(
+                modifier = Modifier
+                    .padding(16.dp)
+                    .background(Color.Black.copy(alpha = 0.45f))
+            ) {
+                IconButton(onClick = { showSettingsMenu = true }) {
+                    Icon(Icons.Filled.Settings, contentDescription = "Ajustes del reproductor", tint = Color.White)
+                }
             }
         }
 

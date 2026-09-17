@@ -2,6 +2,7 @@
 
 package com.example.xtreamplayer.ui.vod
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,10 +12,12 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -39,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -59,6 +63,7 @@ import com.example.xtreamplayer.ui.common.isSyntheticFolder
 import com.example.xtreamplayer.ui.common.recentlyViewedCategory
 import com.example.xtreamplayer.ui.common.rememberGatedPlay
 import com.example.xtreamplayer.ui.common.rememberSettingsRepository
+import com.example.xtreamplayer.ui.common.tvFocusableClickable
 import com.example.xtreamplayer.ui.player.AutoplayState
 import com.example.xtreamplayer.ui.player.ZapState
 
@@ -94,12 +99,18 @@ fun VodScreen(
             TopAppBar(
                 title = { Text(title) },
                 navigationIcon = {
-                    if (selectedMovie != null) {
-                        IconButton(onClick = viewModel::clearMovieSelection) {
+                    when {
+                        selectedMovie != null -> IconButton(onClick = viewModel::clearMovieSelection) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
                         }
-                    } else {
-                        IconButton(onClick = { flyoutVisible = true }) {
+                        // A plain folder glyph reads as "open a folder", not "go
+                        // back" — swapping to the same arrow used everywhere else
+                        // in the app once there's actually somewhere to go back
+                        // to makes it recognizable without a second thought.
+                        selectedCategory != null -> IconButton(onClick = { flyoutVisible = true }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver a carpetas")
+                        }
+                        else -> IconButton(onClick = { flyoutVisible = true }) {
                             Icon(Icons.Filled.Folder, contentDescription = "Carpetas")
                         }
                     }
@@ -207,7 +218,7 @@ private fun MovieGrid(
 }
 
 @Composable
-private fun MovieDetail(
+internal fun MovieDetail(
     movie: VodStream,
     info: com.example.xtreamplayer.data.model.VodInfoResponse,
     posterUrl: String?,
@@ -220,15 +231,32 @@ private fun MovieDetail(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            AsyncImage(
-                model = posterUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
+            // The carátula doubles as the "start watching" preview — tap it
+            // (or the button below) to expand to full screen, same gesture as
+            // the live-TV preview player.
+            Box(
                 modifier = Modifier
-                    .width(120.dp)
+                    .width(140.dp)
                     .aspectRatio(2f / 3f)
-                    .clip(RoundedCornerShape(8.dp))
-            )
+                    .tvFocusableClickable(RoundedCornerShape(10.dp), onClick = onPlay)
+            ) {
+                AsyncImage(
+                    model = posterUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.55f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+                }
+            }
             Column {
                 Text(info.info?.name ?: movie.name, style = MaterialTheme.typography.titleLarge)
                 info.info?.genre?.let { Text(it, style = MaterialTheme.typography.bodySmall) }

@@ -77,6 +77,7 @@ fun SeriesQuickViewScreen(
                 SeriesDetail(
                     seriesName = title,
                     info = info,
+                    posterUrl = viewModel.iconUrl(info.info?.cover),
                     onPlayEpisode = { episodeId, ext, episodeTitle ->
                         val flatEpisodes = info.episodes.orEmpty().values.flatten()
                         AutoplayState.episodes = flatEpisodes.map {

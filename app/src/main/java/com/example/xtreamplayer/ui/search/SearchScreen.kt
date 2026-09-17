@@ -50,6 +50,7 @@ fun SearchScreen(
     repository: XtreamRepository,
     onPlay: (title: String, url: String) -> Unit,
     onOpenSeries: (seriesId: String, title: String, categoryId: String?) -> Unit,
+    onOpenMovie: (movieId: String, title: String, categoryId: String?) -> Unit,
     onBack: () -> Unit
 ) {
     LaunchedEffect(Unit) { ZapState.clear(); AutoplayState.clear() }
@@ -109,11 +110,7 @@ fun SearchScreen(
                                         imageUrl = viewModel.iconUrl(movie.streamIcon),
                                         isFavorite = false,
                                         onToggleFavorite = {},
-                                        onClick = {
-                                            viewModel.ensureWatchEntry(movie)
-                                            viewModel.recordRecentlyViewed(movie)
-                                            gatedPlay(movie.categoryId, movie.name, viewModel.movieUrl(movie))
-                                        },
+                                        onClick = { onOpenMovie(movie.streamId, movie.name, movie.categoryId) },
                                         modifier = Modifier.width(110.dp)
                                     )
                                 }

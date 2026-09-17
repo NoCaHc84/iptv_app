@@ -29,6 +29,7 @@ import com.example.xtreamplayer.ui.dashboard.DashboardScreen
 import com.example.xtreamplayer.ui.favorites.FavoritesScreen
 import com.example.xtreamplayer.ui.guide.GuideScreen
 import com.example.xtreamplayer.ui.live.LiveScreen
+import com.example.xtreamplayer.ui.player.MiniPlayerState
 import com.example.xtreamplayer.ui.series.SeriesScreen
 import com.example.xtreamplayer.ui.vod.VodScreen
 import kotlinx.coroutines.launch
@@ -63,6 +64,7 @@ fun HomeScreen(
     repository: XtreamRepository,
     onPlay: (title: String, url: String) -> Unit,
     onOpenSeries: (seriesId: String, title: String, categoryId: String?) -> Unit,
+    onOpenMovie: (movieId: String, title: String, categoryId: String?) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSearch: () -> Unit,
     onLoggedOut: () -> Unit
@@ -74,6 +76,7 @@ fun HomeScreen(
         scope.launch {
             repository.logout()
             PinGraceState.clear()
+            MiniPlayerState.clear()
             onLoggedOut()
         }
     }
@@ -96,7 +99,7 @@ fun HomeScreen(
             }
         )
         Box(Modifier.weight(1f).fillMaxHeight()) {
-            HomeTabContent(HomeTab.entries[selectedTab], repository, onPlay, onOpenSeries)
+            HomeTabContent(HomeTab.entries[selectedTab], repository, onPlay, onOpenSeries, onOpenMovie)
         }
     }
 }
@@ -106,11 +109,12 @@ private fun HomeTabContent(
     tab: HomeTab,
     repository: XtreamRepository,
     onPlay: (title: String, url: String) -> Unit,
-    onOpenSeries: (seriesId: String, title: String, categoryId: String?) -> Unit
+    onOpenSeries: (seriesId: String, title: String, categoryId: String?) -> Unit,
+    onOpenMovie: (movieId: String, title: String, categoryId: String?) -> Unit
 ) {
     when (tab) {
-        HomeTab.HOME -> DashboardScreen(repository, onPlay, onOpenSeries)
-        HomeTab.FAVORITES -> FavoritesScreen(repository, onPlay, onOpenSeries)
+        HomeTab.HOME -> DashboardScreen(repository, onPlay, onOpenSeries, onOpenMovie)
+        HomeTab.FAVORITES -> FavoritesScreen(repository, onPlay, onOpenSeries, onOpenMovie)
         HomeTab.LIVE -> LiveScreen(repository, onPlay)
         HomeTab.GUIDE -> GuideScreen(repository, onPlay)
         HomeTab.MOVIES -> VodScreen(repository, onPlay)
