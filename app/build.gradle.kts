@@ -49,6 +49,13 @@ android {
             applicationIdSuffix = ".v2"
             versionName = "2.0"
         }
+        // v3 — card-dashboard style in the spirit of IPTV Smarters
+        // ("NXP 3", ".v3" suffix, installs alongside v1 and v2).
+        create("smarters") {
+            dimension = "skin"
+            applicationIdSuffix = ".v3"
+            versionName = "3.0"
+        }
         create("full") {
             dimension = "distribution"
             buildConfigField("boolean", "IS_DEMO_BUILD", "false")

@@ -56,26 +56,26 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
-import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.example.xtreamplayer.BuildConfig
 import com.example.xtreamplayer.data.local.AppSettingsState
+import com.example.xtreamplayer.data.local.LiveStreamFormat
 import com.example.xtreamplayer.data.local.WatchType
-import com.example.xtreamplayer.data.remote.NetworkModule
 import com.example.xtreamplayer.data.repository.XtreamRepository
 import com.example.xtreamplayer.ui.common.rememberSettingsRepository
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-/** Network hiccups on IPTV streams are common and usually transient — retry
- *  a couple of times automatically before giving up and showing the error
- *  screen, instead of making the user back out and re-enter to recover. */
-private const val MAX_PLAYBACK_RETRIES = 2
-private const val PLAYBACK_RETRY_DELAY_MS = 1500L
+/** Network hiccups on IPTV streams are common and usually transient — keep
+ *  reconnecting (with growing pauses, see PlaybackTuning.backoffMs) before
+ *  giving up and showing the error screen. Live gets more attempts (~1.5 min
+ *  total) since a channel blip is the most common case; VOD resumes at the
+ *  same position on every attempt. */
+private const val MAX_LIVE_RETRIES = 12
+private const val MAX_VOD_RETRIES = 6
 
 /** How often playback position is checkpointed to disk for "resume playback". */
 private const val WATCH_PROGRESS_SAVE_INTERVAL_MS = 10_000L
@@ -137,6 +137,10 @@ fun PlayerScreen(
     var autoSubtitleApplied by remember(currentUrl) { mutableStateOf(false) }
     var zapBannerText by remember { mutableStateOf<String?>(null) }
     var retryCount by remember { mutableStateOf(0) }
+    // Whether the current URL has reached READY at least once (a failure
+    // before that is "won't start", after that it's "dropped").
+    var startedCurrent by remember(currentUrl) { mutableStateOf(false) }
+    var formatFallbackTried by remember { mutableStateOf(false) }
     var resumeSeekApplied by remember(currentUrl) { mutableStateOf(false) }
     var autoplayCountdown by remember { mutableStateOf<Int?>(null) }
     // Counts total actual-playback seconds across the whole screen (not reset
@@ -169,16 +173,45 @@ fun PlayerScreen(
     val trackSelector = remember { DefaultTrackSelector(context) }
 
     val exoPlayer = remember {
-        val dataSourceFactory = OkHttpDataSource.Factory(NetworkModule.mediaOkHttpClient)
-        ExoPlayer.Builder(context)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
-            .setTrackSelector(trackSelector)
-            .build()
+        PlaybackTuning.create(context, trackSelector)
             .apply {
                 setMediaItem(MediaItem.fromUri(Uri.parse(streamUrl)))
                 playWhenReady = true
                 prepare()
             }
+    }
+
+    /** Re-opens the current stream: live jumps back to "now", VOD keeps its position. */
+    fun reload() {
+        errorMessage = null
+        val item = MediaItem.fromUri(Uri.parse(currentUrl))
+        if (PlaybackTuning.isLiveUrl(currentUrl)) exoPlayer.setMediaItem(item) else exoPlayer.setMediaItem(item, exoPlayer.currentPosition)
+        exoPlayer.playWhenReady = true
+        exoPlayer.prepare()
+    }
+
+    /** Shared by real errors and the stall watchdog. */
+    fun handleFailure(message: String?) {
+        // Live channel that never started on HLS: try the same channel as
+        // MPEG-TS once before anything else (only in the AUTO format mode).
+        val tsUrl = PlaybackTuning.liveHlsToTs(currentUrl)
+        if (!startedCurrent && !formatFallbackTried && tsUrl != null && repository.liveStreamFormat == LiveStreamFormat.AUTO) {
+            formatFallbackTried = true
+            currentUrl = tsUrl
+            reload()
+            return
+        }
+        val maxRetries = if (PlaybackTuning.isLiveUrl(currentUrl)) MAX_LIVE_RETRIES else MAX_VOD_RETRIES
+        if (retryCount < maxRetries) {
+            retryCount++
+            val attempt = retryCount
+            scope.launch {
+                kotlinx.coroutines.delay(PlaybackTuning.backoffMs(attempt))
+                if (retryCount == attempt) reload()
+            }
+        } else {
+            errorMessage = message ?: "No se pudo reproducir el contenido"
+        }
     }
 
     fun playUrl(newTitle: String, newUrl: String) {
@@ -187,6 +220,7 @@ fun PlayerScreen(
         tracks = Tracks.EMPTY
         errorMessage = null
         retryCount = 0
+        formatFallbackTried = false
         exoPlayer.setMediaItem(MediaItem.fromUri(Uri.parse(newUrl)))
         exoPlayer.playWhenReady = true
         exoPlayer.prepare()
@@ -215,6 +249,7 @@ fun PlayerScreen(
                 isBuffering = playbackState == Player.STATE_BUFFERING
                 if (playbackState == Player.STATE_READY) {
                     retryCount = 0
+                    startedCurrent = true
                     if (!resumeSeekApplied) {
                         resumeSeekApplied = true
                         val key = parseWatchKey(currentUrl)
@@ -241,22 +276,31 @@ fun PlayerScreen(
             }
 
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                if (retryCount < MAX_PLAYBACK_RETRIES) {
-                    retryCount++
-                    scope.launch {
-                        kotlinx.coroutines.delay(PLAYBACK_RETRY_DELAY_MS)
-                        errorMessage = null
-                        exoPlayer.prepare()
-                    }
-                } else {
-                    errorMessage = error.message ?: "No se pudo reproducir el contenido"
+                // Live HLS that fell too far behind: just jump back to "now".
+                if (error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
+                    exoPlayer.seekToDefaultPosition()
+                    exoPlayer.prepare()
+                    return
                 }
+                handleFailure(error.message)
             }
         }
         exoPlayer.addListener(listener)
         onDispose {
             exoPlayer.removeListener(listener)
             exoPlayer.release()
+        }
+    }
+
+    // Stall watchdog: a stream can sit in BUFFERING forever without ever
+    // raising an error (panel stopped sending but kept the socket open, or
+    // a dead HLS playlist). Past the timeout, treat it as a failure so the
+    // normal reconnect path kicks in instead of a spinner that never ends.
+    LaunchedEffect(isBuffering, currentUrl, retryCount) {
+        if (!isBuffering || errorMessage != null) return@LaunchedEffect
+        kotlinx.coroutines.delay(if (startedCurrent) PlaybackTuning.STALL_TIMEOUT_MS else PlaybackTuning.FIRST_START_TIMEOUT_MS)
+        if (isBuffering && exoPlayer.playWhenReady && errorMessage == null) {
+            handleFailure("La transmisión dejó de responder")
         }
     }
 
@@ -375,14 +419,34 @@ fun PlayerScreen(
             modifier = Modifier.fillMaxSize()
         )
         if (isBuffering && errorMessage == null) {
-            CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+            Column(modifier = Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator()
+                if (retryCount > 0) {
+                    Text(
+                        "Reconectando… (intento $retryCount)",
+                        color = Color.White,
+                        modifier = Modifier
+                            .padding(top = 12.dp)
+                            .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
         }
         errorMessage?.let {
-            Text(
-                text = "$currentTitle: $it",
-                color = Color.White,
-                modifier = Modifier.align(Alignment.Center)
-            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
+                    .padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(text = "$currentTitle: $it", color = Color.White)
+                Button(
+                    onClick = { retryCount = 0; reload() },
+                    modifier = Modifier.padding(top = 12.dp)
+                ) { Text("Reintentar") }
+            }
         }
 
         // A visible back control, not just the hardware/gesture back press —

@@ -1,0 +1,5 @@
+<resources>
+    <!-- v3 navy/purple, so it's distinguishable from v1/v2 at a glance (launcher + splash). -->
+    <color name="ic_launcher_background">#0B1A44</color>
+    <color name="bg_deep">#0B1A44</color>
+</resources>

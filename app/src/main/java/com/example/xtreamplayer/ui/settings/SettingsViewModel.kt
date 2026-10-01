@@ -8,6 +8,7 @@ import com.example.xtreamplayer.data.local.AppLanguage
 import com.example.xtreamplayer.data.local.AppSettingsRepository
 import com.example.xtreamplayer.data.local.AppSettingsState
 import com.example.xtreamplayer.data.local.AppTheme
+import com.example.xtreamplayer.data.local.LiveStreamFormat
 import com.example.xtreamplayer.data.local.RefreshPolicy
 import com.example.xtreamplayer.data.repository.XtreamRepository
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +48,7 @@ class SettingsViewModel(
     fun setAutoClearCache(value: Boolean) = viewModelScope.launch { settingsRepository.setAutoClearCache(value) }
     fun setPin(pin: String?) = viewModelScope.launch { settingsRepository.setPin(pin) }
     fun setRefreshPolicy(policy: RefreshPolicy) = viewModelScope.launch { settingsRepository.setRefreshPolicy(policy) }
+    fun setLiveStreamFormat(format: LiveStreamFormat) = viewModelScope.launch { settingsRepository.setLiveStreamFormat(format) }
     /** Fetches Live/Movies/Series categories fresh from the panel right now
      *  (one after another, not in parallel, since some panels flood-block
      *  bursts of simultaneous requests), reporting progress as it goes so

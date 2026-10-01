@@ -27,6 +27,8 @@
     <string name="settings_section_playback">Playback</string>
     <string name="settings_subtitles_default">Subtitles on by default</string>
     <string name="settings_pip">Picture in picture (PiP)</string>
+    <string name="settings_live_format">Live TV format (if channels keep cutting out, try another)</string>
+    <string name="live_format_auto">Automatic (HLS, falling back to MPEG-TS)</string>
     <string name="settings_section_guide">Guide and lists</string>
     <string name="settings_show_epg_in_list">Show EPG in channel list</string>
     <string name="settings_recent_limit">"Recently added" limit</string>

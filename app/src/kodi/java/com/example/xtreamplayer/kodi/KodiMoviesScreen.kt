@@ -36,6 +36,7 @@ import com.example.xtreamplayer.data.repository.XtreamRepository
 import com.example.xtreamplayer.ui.common.UiState
 import com.example.xtreamplayer.ui.common.ViewModelFactory
 import com.example.xtreamplayer.ui.common.favoritesCategory
+import com.example.xtreamplayer.ui.common.rememberCategoryGate
 import com.example.xtreamplayer.ui.common.isFavoritesCategory
 import com.example.xtreamplayer.ui.common.isRecentlyViewedCategory
 import com.example.xtreamplayer.ui.common.recentlyViewedCategory

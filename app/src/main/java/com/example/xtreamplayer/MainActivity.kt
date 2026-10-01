@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
             )
             val settings by settingsViewModel.settings.collectAsState()
             LaunchedEffect(settings.pipEnabled) { PipState.pipEnabled = settings.pipEnabled }
+            LaunchedEffect(settings.liveStreamFormat) { repository.liveStreamFormat = settings.liveStreamFormat }
 
             Box(Modifier.fillMaxSize()) {
                 LocalizedContent(settings.language) {

@@ -31,13 +31,17 @@ object NetworkModule {
         .addInterceptor(loggingInterceptor)
         .build()
 
-    // Live/VOD playback holds long-lived streaming connections, so it needs
-    // its own client without the short read timeout used for JSON API calls
-    // (otherwise ExoPlayer's connection gets killed mid-stream).
+    // Live/VOD playback holds long-lived streaming connections. The read
+    // timeout is per read, not per stream, so a healthy stream that keeps
+    // delivering data is never cut — but a panel that stops sending without
+    // closing the socket (the classic "frozen channel") now fails after 30 s
+    // instead of hanging forever, and the player's retry logic reconnects.
+    // It used to be 0 (infinite), which made those stalls unrecoverable.
     val mediaOkHttpClient: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(0, TimeUnit.MILLISECONDS)
-        .writeTimeout(0, TimeUnit.MILLISECONDS)
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .writeTimeout(15, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
         .build()
 
     // Retrofit requires a base URL even though every call overrides it with

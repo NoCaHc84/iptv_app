@@ -4,6 +4,7 @@ import com.example.xtreamplayer.data.local.CatalogCacheManager
 import com.example.xtreamplayer.data.local.CatalogKind
 import com.example.xtreamplayer.data.local.FavoriteItem
 import com.example.xtreamplayer.data.local.FavoritesManager
+import com.example.xtreamplayer.data.local.LiveStreamFormat
 import com.example.xtreamplayer.data.local.RecentlyViewed
 import com.example.xtreamplayer.data.local.RecentlyViewedManager
 import com.example.xtreamplayer.data.local.SessionManager
@@ -49,6 +50,10 @@ class XtreamRepository(
     var activeSession: XtreamSession? = null
         private set
 
+    /** Mirrors the "live format" setting (kept in sync by MainActivity) so every screen builds live URLs the same way. */
+    @Volatile
+    var liveStreamFormat: LiveStreamFormat = LiveStreamFormat.AUTO
+
     fun configure(session: XtreamSession) {
         activeSession = session
         urlBuilder = XtreamUrlBuilder(XtreamUrlBuilder.normalize(session.serverUrl))
@@ -76,6 +81,12 @@ class XtreamRepository(
             if (remember) sessionManager.saveSession(session)
             response
         }
+    }
+
+    /** Re-authenticates the active session just to read the account's status/expiry (shown by the v3 home). */
+    suspend fun getAccountInfo(): Result<AuthResponse> = runCatching {
+        val session = requireSession()
+        api.authenticate(requireBuilder().playerApiUrl, session.username, session.password)
     }
 
     suspend fun logout() {
@@ -190,7 +201,7 @@ class XtreamRepository(
         }
     }
 
-    fun liveStreamUrl(streamId: String, extension: String = "m3u8"): String {
+    fun liveStreamUrl(streamId: String, extension: String = liveStreamFormat.extension): String {
         val session = requireSession()
         return requireBuilder().liveStreamUrl(session.username, session.password, streamId, extension)
     }

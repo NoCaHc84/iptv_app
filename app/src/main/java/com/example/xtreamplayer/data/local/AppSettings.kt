@@ -31,6 +31,13 @@ enum class RefreshPolicy(val intervalMillis: Long?) {
     MONTHLY(TimeUnit.DAYS.toMillis(30))
 }
 
+/**
+ * Container used for live channels. Panels differ in which one is more
+ * stable: AUTO starts with HLS and the player falls back to MPEG-TS by
+ * itself if a channel won't start (see PlayerScreen).
+ */
+enum class LiveStreamFormat(val extension: String) { AUTO("m3u8"), HLS("m3u8"), TS("ts") }
+
 data class AppSettingsState(
     val theme: AppTheme = AppTheme.CINE_OSCURO,
     val language: AppLanguage = AppLanguage.SPANISH,
@@ -44,7 +51,8 @@ data class AppSettingsState(
     val pipEnabled: Boolean = true,
     val autoClearCache: Boolean = false,
     val refreshPolicy: RefreshPolicy = RefreshPolicy.ALWAYS,
-    val lastContentRefreshMillis: Long = 0L
+    val lastContentRefreshMillis: Long = 0L,
+    val liveStreamFormat: LiveStreamFormat = LiveStreamFormat.AUTO
 )
 
 /** All non-account app preferences: theme, language, parental PIN, player/guide behavior. */
@@ -64,6 +72,7 @@ class AppSettingsRepository(private val context: Context) {
         val AUTO_CLEAR_CACHE = booleanPreferencesKey("auto_clear_cache")
         val REFRESH_POLICY = stringPreferencesKey("refresh_policy")
         val LAST_CONTENT_REFRESH = longPreferencesKey("last_content_refresh")
+        val LIVE_STREAM_FORMAT = stringPreferencesKey("live_stream_format")
     }
 
     val settingsFlow: Flow<AppSettingsState> = context.settingsDataStore.data.map { prefs ->
@@ -80,7 +89,8 @@ class AppSettingsRepository(private val context: Context) {
             pipEnabled = prefs[Keys.PIP_ENABLED] ?: true,
             autoClearCache = prefs[Keys.AUTO_CLEAR_CACHE] ?: false,
             refreshPolicy = prefs[Keys.REFRESH_POLICY]?.let { runCatching { RefreshPolicy.valueOf(it) }.getOrNull() } ?: RefreshPolicy.ALWAYS,
-            lastContentRefreshMillis = prefs[Keys.LAST_CONTENT_REFRESH] ?: 0L
+            lastContentRefreshMillis = prefs[Keys.LAST_CONTENT_REFRESH] ?: 0L,
+            liveStreamFormat = prefs[Keys.LIVE_STREAM_FORMAT]?.let { runCatching { LiveStreamFormat.valueOf(it) }.getOrNull() } ?: LiveStreamFormat.AUTO
         )
     }
 
@@ -110,6 +120,7 @@ class AppSettingsRepository(private val context: Context) {
     suspend fun setPipEnabled(value: Boolean) = context.settingsDataStore.edit { it[Keys.PIP_ENABLED] = value }
     suspend fun setAutoClearCache(value: Boolean) = context.settingsDataStore.edit { it[Keys.AUTO_CLEAR_CACHE] = value }
     suspend fun setRefreshPolicy(policy: RefreshPolicy) = context.settingsDataStore.edit { it[Keys.REFRESH_POLICY] = policy.name }
+    suspend fun setLiveStreamFormat(format: LiveStreamFormat) = context.settingsDataStore.edit { it[Keys.LIVE_STREAM_FORMAT] = format.name }
 
     /** Marks the catalog as freshly fetched now; called after any real network refresh. */
     suspend fun touchContentRefreshed() = context.settingsDataStore.edit { it[Keys.LAST_CONTENT_REFRESH] = System.currentTimeMillis() }

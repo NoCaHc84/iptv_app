@@ -24,11 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
-import androidx.media3.datasource.okhttp.OkHttpDataSource
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
-import com.example.xtreamplayer.data.remote.NetworkModule
 import com.example.xtreamplayer.ui.common.tvFocusableClickable
 
 /**
@@ -53,10 +49,7 @@ fun MiniPlayerOverlay(modifier: Modifier = Modifier, onExpand: () -> Unit) {
     val title = MiniPlayerState.title
 
     val exoPlayer = remember(url) {
-        val dataSourceFactory = OkHttpDataSource.Factory(NetworkModule.mediaOkHttpClient)
-        ExoPlayer.Builder(context)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
-            .build()
+        PlaybackTuning.create(context, lightweight = true)
             .apply {
                 setMediaItem(MediaItem.fromUri(Uri.parse(url)))
                 playWhenReady = true
@@ -65,7 +58,11 @@ fun MiniPlayerOverlay(modifier: Modifier = Modifier, onExpand: () -> Unit) {
     }
 
     DisposableEffect(exoPlayer) {
-        onDispose { exoPlayer.release() }
+        val detach = PlaybackTuning.attachAutoRecover(exoPlayer, url)
+        onDispose {
+            detach()
+            exoPlayer.release()
+        }
     }
 
     Column(

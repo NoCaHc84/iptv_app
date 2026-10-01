@@ -45,6 +45,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.xtreamplayer.R
 import com.example.xtreamplayer.data.local.AppLanguage
 import com.example.xtreamplayer.data.local.AppTheme
+import com.example.xtreamplayer.data.local.LiveStreamFormat
 import com.example.xtreamplayer.data.local.RefreshPolicy
 import com.example.xtreamplayer.data.repository.XtreamRepository
 import com.example.xtreamplayer.ui.common.ViewModelFactory
@@ -110,6 +111,10 @@ fun SettingsScreen(
                 checked = settings.pipEnabled,
                 onCheckedChange = viewModel::setPipEnabled
             )
+            Text(stringResource(R.string.settings_live_format), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
+            LiveFormatOption(LiveStreamFormat.AUTO, stringResource(R.string.live_format_auto), settings.liveStreamFormat, viewModel::setLiveStreamFormat)
+            LiveFormatOption(LiveStreamFormat.HLS, "HLS (.m3u8)", settings.liveStreamFormat, viewModel::setLiveStreamFormat)
+            LiveFormatOption(LiveStreamFormat.TS, "MPEG-TS (.ts)", settings.liveStreamFormat, viewModel::setLiveStreamFormat)
 
             HorizontalDivider(Modifier.padding(vertical = 16.dp))
             SectionTitle(stringResource(R.string.settings_section_guide))
@@ -282,6 +287,14 @@ private fun LanguageOption(value: AppLanguage, label: String, selected: AppLangu
 
 @Composable
 private fun RefreshPolicyOption(value: RefreshPolicy, label: String, selected: RefreshPolicy, onSelect: (RefreshPolicy) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        RadioButton(selected = selected == value, onClick = { onSelect(value) })
+        Text(label)
+    }
+}
+
+@Composable
+private fun LiveFormatOption(value: LiveStreamFormat, label: String, selected: LiveStreamFormat, onSelect: (LiveStreamFormat) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         RadioButton(selected = selected == value, onClick = { onSelect(value) })
         Text(label)

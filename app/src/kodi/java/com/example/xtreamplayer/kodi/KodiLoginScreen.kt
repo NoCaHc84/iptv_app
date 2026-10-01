@@ -29,7 +29,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -53,6 +55,7 @@ fun KodiLoginScreen(repository: XtreamRepository, onLoginSuccess: (username: Str
     val viewModel: LoginViewModel = viewModel(factory = ViewModelFactory { LoginViewModel(repository) })
     val state by viewModel.uiState.collectAsState()
     val serverRequester = remember { FocusRequester() }
+    var showPassword by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.loginSuccess) {
         if (state.loginSuccess) onLoginSuccess(state.username.trim())
@@ -99,21 +102,14 @@ fun KodiLoginScreen(repository: XtreamRepository, onLoginSuccess: (username: Str
                         onValueChange = viewModel::onPasswordChange,
                         label = stringResource(R.string.login_pass_label),
                         keyboardType = KeyboardType.Password,
-                        isPassword = true
+                        isPassword = true,
+                        showPassword = showPassword
                     )
-                    Row(
-                        Modifier
-                            .kodiFocusable(shape = RoundedCornerShape(3.dp)) { viewModel.onRememberMeChange(!state.rememberMe) }
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            if (state.rememberMe) Icons.Filled.CheckBox else Icons.Filled.CheckBoxOutlineBlank,
-                            contentDescription = null,
-                            tint = KodiColors.Text
-                        )
-                        Text(stringResource(R.string.login_remember), color = KodiColors.Text)
+                    // A separate checkbox row rather than an eye icon inside the
+                    // field, same as v1: reachable with the D-pad on TV.
+                    KodiCheckRow("Mostrar contraseña", showPassword) { showPassword = !showPassword }
+                    KodiCheckRow(stringResource(R.string.login_remember), state.rememberMe) {
+                        viewModel.onRememberMeChange(!state.rememberMe)
                     }
                     state.errorMessage?.let {
                         Text(it, color = KodiColors.Error, style = MaterialTheme.typography.bodyMedium)
@@ -142,14 +138,15 @@ private fun KodiField(
     label: String,
     modifier: Modifier = Modifier,
     keyboardType: KeyboardType = KeyboardType.Text,
-    isPassword: Boolean = false
+    isPassword: Boolean = false,
+    showPassword: Boolean = false
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
         singleLine = true,
-        visualTransformation = if (isPassword) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+        visualTransformation = if (isPassword && !showPassword) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Next),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = KodiColors.Accent,
@@ -159,4 +156,22 @@ private fun KodiField(
         ),
         modifier = modifier.fillMaxWidth()
     )
+}
+
+@Composable
+private fun KodiCheckRow(label: String, checked: Boolean, onToggle: () -> Unit) {
+    Row(
+        Modifier
+            .kodiFocusable(shape = RoundedCornerShape(3.dp), onClick = onToggle)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Icon(
+            if (checked) Icons.Filled.CheckBox else Icons.Filled.CheckBoxOutlineBlank,
+            contentDescription = null,
+            tint = KodiColors.Text
+        )
+        Text(label, color = KodiColors.Text)
+    }
 }

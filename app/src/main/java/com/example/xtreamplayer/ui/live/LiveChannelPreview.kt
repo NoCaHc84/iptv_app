@@ -1,5 +1,6 @@
 package com.example.xtreamplayer.ui.live
 
+import com.example.xtreamplayer.ui.player.PlaybackTuning
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -30,13 +31,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
-import androidx.media3.datasource.okhttp.OkHttpDataSource
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.example.xtreamplayer.data.model.EpgListing
-import com.example.xtreamplayer.data.remote.NetworkModule
 import com.example.xtreamplayer.ui.common.UiState
 import com.example.xtreamplayer.ui.common.decodeEpgText
 import com.example.xtreamplayer.ui.common.tvFocusableClickable
@@ -80,10 +77,7 @@ fun LiveChannelPreview(
 
         val context = LocalContext.current
         val exoPlayer = remember(streamUrl) {
-            val dataSourceFactory = OkHttpDataSource.Factory(NetworkModule.mediaOkHttpClient)
-            ExoPlayer.Builder(context)
-                .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
-                .build()
+            PlaybackTuning.create(context, lightweight = true)
                 .apply {
                     setMediaItem(MediaItem.fromUri(Uri.parse(streamUrl)))
                     playWhenReady = true
@@ -91,7 +85,11 @@ fun LiveChannelPreview(
                 }
         }
         DisposableEffect(exoPlayer) {
-            onDispose { exoPlayer.release() }
+            val detach = PlaybackTuning.attachAutoRecover(exoPlayer, streamUrl)
+            onDispose {
+                detach()
+                exoPlayer.release()
+            }
         }
 
         AndroidView(
