@@ -1,0 +1,5 @@
+<resources>
+    <!-- Kodi/Estuary navy, so v2 is distinguishable from v1 at a glance (launcher + splash). -->
+    <color name="ic_launcher_background">#0F1D2B</color>
+    <color name="bg_deep">#05090E</color>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Demo only: no cloud backup / device-to-device transfer, so the one-hour
+     trial state (DemoTrial) lives and dies with this install — reinstalling
+     starts a fresh demo, and nothing restores an old counter. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/demo_data_extraction_rules"
+        tools:replace="android:allowBackup"
+        tools:targetApi="31" />
+
+</manifest>

@@ -28,22 +28,40 @@ android {
 
     // "full" is the real app (unchanged applicationId/name) — "demo" is a
     // separate installable copy, same code, for showing to a prospective
-    // buyer/client without handing over unrestricted use: playback cuts off
-    // after a few minutes with a clear "versión demo" notice (see
-    // BuildConfig.IS_DEMO_BUILD in PlayerScreen).
-    flavorDimensions += "distribution"
+    // buyer/client without handing over unrestricted use: a big "VERSIÓN
+    // DEMO" watermark, and one hour of total use (DEMO_TOTAL_USAGE_SECONDS,
+    // see DemoTrial) after which the app logs out and locks for good until
+    // it's reinstalled. DEMO_PLAYBACK_LIMIT_SECONDS is an optional extra
+    // per-player cut (0 = off; see PlayerScreen).
+    //
+    // "skin" picks the whole UI layer on top of the shared data/player code
+    // in src/main: "classic" is the original NXP interface (unchanged
+    // applicationId), "kodi" is v2 — a Kodi/Estuary-style 10-foot UI that
+    // installs side by side with v1 (".v2" suffix). Each skin provides its
+    // own SkinRoot (src/<skin>/java/.../SkinRoot.kt) that MainActivity calls.
+    flavorDimensions += listOf("skin", "distribution")
     productFlavors {
+        create("classic") {
+            dimension = "skin"
+        }
+        create("kodi") {
+            dimension = "skin"
+            applicationIdSuffix = ".v2"
+            versionName = "2.0"
+        }
         create("full") {
             dimension = "distribution"
             buildConfigField("boolean", "IS_DEMO_BUILD", "false")
             buildConfigField("int", "DEMO_PLAYBACK_LIMIT_SECONDS", "0")
+            buildConfigField("int", "DEMO_TOTAL_USAGE_SECONDS", "0")
         }
         create("demo") {
             dimension = "distribution"
             applicationIdSuffix = ".demo"
             versionNameSuffix = "-demo"
             buildConfigField("boolean", "IS_DEMO_BUILD", "true")
-            buildConfigField("int", "DEMO_PLAYBACK_LIMIT_SECONDS", "180")
+            buildConfigField("int", "DEMO_PLAYBACK_LIMIT_SECONDS", "0")
+            buildConfigField("int", "DEMO_TOTAL_USAGE_SECONDS", "3600")
         }
     }
 

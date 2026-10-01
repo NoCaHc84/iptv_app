@@ -319,8 +319,9 @@ fun PlayerScreen(
 
     // Demo build only: counts actual-playback seconds for the whole screen
     // (zapping/autoplay doesn't reset it) and pauses with a clear notice once
-    // the trial limit is reached.
-    if (BuildConfig.IS_DEMO_BUILD) {
+    // the trial limit is reached. 0 disables it (the app-wide DemoTrial hour
+    // is the main demo limit).
+    if (BuildConfig.IS_DEMO_BUILD && BuildConfig.DEMO_PLAYBACK_LIMIT_SECONDS > 0) {
         LaunchedEffect(Unit) {
             while (demoSecondsPlayed < BuildConfig.DEMO_PLAYBACK_LIMIT_SECONDS) {
                 kotlinx.coroutines.delay(1000)
