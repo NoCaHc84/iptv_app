@@ -75,6 +75,9 @@ import java.util.Locale
  *  total) since a channel blip is the most common case; VOD resumes at the
  *  same position on every attempt. */
 private const val MAX_LIVE_RETRIES = 12
+
+/** Player controls disappear after this long without any remote key / touch. */
+private const val CONTROLS_HIDE_DELAY_MS = 5_000L
 private const val MAX_VOD_RETRIES = 6
 
 /** How often playback position is checkpointed to disk for "resume playback". */
@@ -376,12 +379,38 @@ fun PlayerScreen(
         }
     }
 
+    // Auto-hiding controls (back/settings buttons + the native progress
+    // bar): any remote key or touch shows them, and they fade out after
+    // CONTROLS_HIDE_DELAY_MS of no input while playing. Paused/ended keeps
+    // them up, and so does any open menu or dialog.
+    var playerViewRef by remember { mutableStateOf<PlayerView?>(null) }
+    val interactionTick = PlayerInteraction.tick
+    val anyMenuOpen = showSettingsMenu || showAudioPicker || showSubtitlePicker || showResizeModePicker
+    LaunchedEffect(interactionTick) {
+        if (interactionTick > 0) playerViewRef?.showController()
+    }
+    LaunchedEffect(interactionTick, controlsVisible, anyMenuOpen, isBuffering) {
+        if (!controlsVisible || anyMenuOpen) return@LaunchedEffect
+        kotlinx.coroutines.delay(CONTROLS_HIDE_DELAY_MS)
+        if (exoPlayer.isPlaying) {
+            playerViewRef?.hideController()
+            // Hand D-pad focus back to the video so the next OK/arrow press
+            // just brings the controls back, instead of landing on a hidden button.
+            playerViewRef?.requestFocus()
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         AndroidView(
             factory = {
                 PlayerView(it).apply {
                     player = exoPlayer
                     useController = true
+                    controllerShowTimeoutMs = CONTROLS_HIDE_DELAY_MS.toInt()
+                    controllerHideOnTouch = true
+                    isFocusable = true
+                    keepScreenOnWhilePlaying(exoPlayer)
+                    playerViewRef = this
                     // We provide our own Audio/Subtitles picker, so the
                     // redundant native CC toggle would just be confusing.
                     setShowSubtitleButton(false)

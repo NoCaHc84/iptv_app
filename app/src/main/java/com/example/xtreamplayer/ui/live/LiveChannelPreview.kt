@@ -1,6 +1,7 @@
 package com.example.xtreamplayer.ui.live
 
 import com.example.xtreamplayer.ui.player.PlaybackTuning
+import com.example.xtreamplayer.ui.player.keepScreenOnWhilePlaying
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -93,7 +94,7 @@ fun LiveChannelPreview(
         }
 
         AndroidView(
-            factory = { PlayerView(it).apply { player = exoPlayer; useController = false } },
+            factory = { PlayerView(it).apply { player = exoPlayer; useController = false; keepScreenOnWhilePlaying(exoPlayer) } },
             update = { it.player = exoPlayer },
             modifier = Modifier.fillMaxSize()
         )

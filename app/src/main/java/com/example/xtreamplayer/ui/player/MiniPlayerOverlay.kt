@@ -77,7 +77,7 @@ fun MiniPlayerOverlay(modifier: Modifier = Modifier, onExpand: () -> Unit) {
                 .tvFocusableClickable(RoundedCornerShape(12.dp), onClick = onExpand)
         ) {
             AndroidView(
-                factory = { PlayerView(it).apply { player = exoPlayer; useController = false } },
+                factory = { PlayerView(it).apply { player = exoPlayer; useController = false; keepScreenOnWhilePlaying(exoPlayer) } },
                 modifier = Modifier.size(width = 176.dp, height = 99.dp)
             )
             Text(

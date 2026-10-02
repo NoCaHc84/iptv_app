@@ -14,8 +14,8 @@ android {
         applicationId = "com.example.xtreamplayer"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.0.1"
     }
 
     // Release key lives in /keystore (git-ignored — the repo is public).
@@ -68,14 +68,14 @@ android {
         create("kodi") {
             dimension = "skin"
             applicationIdSuffix = ".v2"
-            versionName = "2.0"
+            versionName = "2.0.1"
         }
         // v3 — card-dashboard style in the spirit of IPTV Smarters
         // ("NXP 3", ".v3" suffix, installs alongside v1 and v2).
         create("smarters") {
             dimension = "skin"
             applicationIdSuffix = ".v3"
-            versionName = "3.0"
+            versionName = "3.0.1"
         }
         create("full") {
             dimension = "distribution"

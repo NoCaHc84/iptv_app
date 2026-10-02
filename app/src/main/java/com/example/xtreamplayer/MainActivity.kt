@@ -27,6 +27,7 @@ import com.example.xtreamplayer.ui.common.ViewModelFactory
 import com.example.xtreamplayer.ui.common.formatDemoRemaining
 import com.example.xtreamplayer.ui.player.MiniPlayerState
 import com.example.xtreamplayer.ui.player.PipState
+import com.example.xtreamplayer.ui.player.PlayerInteraction
 import com.example.xtreamplayer.ui.settings.SettingsViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -88,6 +89,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** Every key/touch, wherever focus is — drives the player's auto-hiding controls. */
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        PlayerInteraction.onUserInteraction()
     }
 
     override fun onUserLeaveHint() {
