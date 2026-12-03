@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -76,7 +77,8 @@ private val WIDE_LAYOUT_THRESHOLD = 700.dp
 @Composable
 fun LiveScreen(
     repository: XtreamRepository,
-    onPlay: (title: String, url: String) -> Unit
+    onPlay: (title: String, url: String) -> Unit,
+    onOpenSearch: () -> Unit = {}
 ) {
     val settingsRepository = rememberSettingsRepository()
     val viewModel: LiveViewModel = viewModel(factory = ViewModelFactory { LiveViewModel(repository, settingsRepository) })
@@ -142,6 +144,9 @@ fun LiveScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onOpenSearch) {
+                        Icon(Icons.Filled.Search, contentDescription = "Buscar canales")
+                    }
                     IconButton(onClick = { viewModel.refresh(); flyoutVisible = true }) {
                         Icon(Icons.Filled.Refresh, contentDescription = "Actualizar")
                     }

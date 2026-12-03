@@ -22,6 +22,7 @@ import com.example.xtreamplayer.ui.login.LoginScreen
 import com.example.xtreamplayer.ui.player.MiniPlayerOverlay
 import com.example.xtreamplayer.ui.player.MiniPlayerState
 import com.example.xtreamplayer.ui.player.PlayerScreen
+import com.example.xtreamplayer.ui.search.SearchScope
 import com.example.xtreamplayer.ui.search.SearchScreen
 import com.example.xtreamplayer.ui.series.SeriesQuickViewScreen
 import com.example.xtreamplayer.ui.settings.SettingsScreen
@@ -34,10 +35,12 @@ private object Routes {
     const val INTRO = "intro/{username}"
     const val HOME = "home"
     const val SETTINGS = "settings"
-    const val SEARCH = "search"
+    const val SEARCH = "search?scope={scope}"
     const val PLAYER = "player/{title}/{url}"
     const val SERIES_QUICK_VIEW = "seriesQuickView/{seriesId}/{title}/{categoryId}"
     const val VOD_QUICK_VIEW = "vodQuickView/{movieId}/{title}/{categoryId}"
+
+    fun search(scope: SearchScope = SearchScope.ALL): String = "search?scope=${scope.name}"
 
     fun intro(username: String): String = "intro/${URLEncoder.encode(username, "UTF-8")}"
 
@@ -111,7 +114,7 @@ fun XtreamNavGraph(repository: XtreamRepository) {
                 onOpenSeries = { seriesId, title, categoryId -> navController.navigate(Routes.seriesQuickView(seriesId, title, categoryId)) },
                 onOpenMovie = { movieId, title, categoryId -> navController.navigate(Routes.vodQuickView(movieId, title, categoryId)) },
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                onOpenSearch = { navController.navigate(Routes.SEARCH) },
+                onOpenSearch = { scope -> navController.navigate(Routes.search(scope)) },
                 onLoggedOut = {
                     navController.navigate(Routes.LOGIN) {
                         popUpTo(Routes.HOME) { inclusive = true }
@@ -125,9 +128,16 @@ fun XtreamNavGraph(repository: XtreamRepository) {
                 onBack = { navController.popBackStack() }
             )
         }
-        composable(Routes.SEARCH) {
+        composable(
+            route = Routes.SEARCH,
+            arguments = listOf(navArgument("scope") { type = NavType.StringType; defaultValue = SearchScope.ALL.name })
+        ) { backStackEntry ->
+            val scope = runCatching {
+                SearchScope.valueOf(backStackEntry.arguments?.getString("scope") ?: SearchScope.ALL.name)
+            }.getOrDefault(SearchScope.ALL)
             SearchScreen(
                 repository = repository,
+                scope = scope,
                 onPlay = { title, url -> navController.navigate(Routes.player(title, url)) },
                 onOpenSeries = { seriesId, title, categoryId -> navController.navigate(Routes.seriesQuickView(seriesId, title, categoryId)) },
                 onOpenMovie = { movieId, title, categoryId -> navController.navigate(Routes.vodQuickView(movieId, title, categoryId)) },

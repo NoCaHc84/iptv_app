@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,8 +40,10 @@ import com.example.xtreamplayer.ui.common.favoritesCategory
 import com.example.xtreamplayer.ui.common.rememberCategoryGate
 import com.example.xtreamplayer.ui.common.isFavoritesCategory
 import com.example.xtreamplayer.ui.common.isRecentlyViewedCategory
+import com.example.xtreamplayer.ui.common.isSearchCategory
 import com.example.xtreamplayer.ui.common.recentlyViewedCategory
 import com.example.xtreamplayer.ui.common.rememberSettingsRepository
+import com.example.xtreamplayer.ui.common.searchCategory
 import com.example.xtreamplayer.ui.player.AutoplayState
 import com.example.xtreamplayer.ui.player.ZapState
 import com.example.xtreamplayer.ui.vod.VodViewModel
@@ -52,6 +55,7 @@ import java.util.Locale
 fun KodiMoviesScreen(
     repository: XtreamRepository,
     onOpenMovie: (movieId: String, title: String, categoryId: String?) -> Unit,
+    onOpenSearch: () -> Unit = {},
     onBack: () -> Unit
 ) {
     LaunchedEffect(Unit) { ZapState.clear(); AutoplayState.clear() }
@@ -71,7 +75,7 @@ fun KodiMoviesScreen(
 
     val realCategories = (categoriesState as? UiState.Success)?.data
     val folders = remember(realCategories, favoritesLabel, recentLabel) {
-        listOf(favoritesCategory(favoritesLabel), recentlyViewedCategory(recentLabel)) + realCategories.orEmpty()
+        listOf(searchCategory("Buscar"), favoritesCategory(favoritesLabel), recentlyViewedCategory(recentLabel)) + realCategories.orEmpty()
     }
     val openCategory: (Category) -> Unit = { category ->
         movieIndex = 0
@@ -81,7 +85,10 @@ fun KodiMoviesScreen(
             else -> viewModel.selectCategory(category)
         }
     }
-    val gate = rememberCategoryGate(realCategories, openCategory)
+    val categoryGate = rememberCategoryGate(realCategories, openCategory)
+    val gate: (Category) -> Unit = { category ->
+        if (category.isSearchCategory) onOpenSearch() else categoryGate(category)
+    }
 
     BackHandler(enabled = selectedCategory != null) { viewModel.clearCategorySelection() }
 
@@ -190,6 +197,7 @@ fun KodiMoviesScreen(
 }
 
 internal fun folderIcon(category: Category) = when {
+    category.isSearchCategory -> Icons.Filled.Search
     category.isFavoritesCategory -> Icons.Filled.Star
     category.isRecentlyViewedCategory -> Icons.Filled.History
     else -> Icons.Filled.Folder

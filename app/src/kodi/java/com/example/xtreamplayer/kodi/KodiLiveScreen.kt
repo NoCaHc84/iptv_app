@@ -42,9 +42,11 @@ import com.example.xtreamplayer.ui.common.rememberCategoryGate
 import com.example.xtreamplayer.ui.common.isAdultStream
 import com.example.xtreamplayer.ui.common.isFavoritesCategory
 import com.example.xtreamplayer.ui.common.isRecentlyViewedCategory
+import com.example.xtreamplayer.ui.common.isSearchCategory
 import com.example.xtreamplayer.ui.common.isSyntheticFolder
 import com.example.xtreamplayer.ui.common.recentlyViewedCategory
 import com.example.xtreamplayer.ui.common.rememberSettingsRepository
+import com.example.xtreamplayer.ui.common.searchCategory
 import com.example.xtreamplayer.ui.live.LiveViewModel
 import com.example.xtreamplayer.ui.player.AutoplayState
 import com.example.xtreamplayer.ui.player.ZapChannel
@@ -59,6 +61,7 @@ import java.util.Locale
 fun KodiLiveScreen(
     repository: XtreamRepository,
     onPlay: (title: String, url: String) -> Unit,
+    onOpenSearch: () -> Unit = {},
     onBack: () -> Unit
 ) {
     val settingsRepository = rememberSettingsRepository()
@@ -82,7 +85,7 @@ fun KodiLiveScreen(
 
     val realCategories = (categoriesState as? UiState.Success)?.data
     val groups = remember(realCategories, favoritesLabel, recentLabel) {
-        listOf(favoritesCategory(favoritesLabel), recentlyViewedCategory(recentLabel)) + realCategories.orEmpty()
+        listOf(searchCategory("Buscar"), favoritesCategory(favoritesLabel), recentlyViewedCategory(recentLabel)) + realCategories.orEmpty()
     }
     val openGroup: (Category) -> Unit = { category ->
         channelIndex = 0
@@ -92,7 +95,10 @@ fun KodiLiveScreen(
             else -> viewModel.selectCategory(category)
         }
     }
-    val gate = rememberCategoryGate(realCategories, openGroup)
+    val categoryGate = rememberCategoryGate(realCategories, openGroup)
+    val gate: (Category) -> Unit = { category ->
+        if (category.isSearchCategory) onOpenSearch() else categoryGate(category)
+    }
     val channels = (streamsState as? UiState.Success)?.data.orEmpty()
 
     BackHandler(enabled = selectedCategory != null) { viewModel.clearSelection() }

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -70,7 +71,8 @@ import com.example.xtreamplayer.ui.player.ZapState
 @Composable
 fun VodScreen(
     repository: XtreamRepository,
-    onPlay: (title: String, url: String) -> Unit
+    onPlay: (title: String, url: String) -> Unit,
+    onOpenSearch: () -> Unit = {}
 ) {
     LaunchedEffect(Unit) { ZapState.clear(); AutoplayState.clear() }
     val settingsRepository = rememberSettingsRepository()
@@ -117,6 +119,9 @@ fun VodScreen(
                 },
                 actions = {
                     if (selectedMovie == null) {
+                        IconButton(onClick = onOpenSearch) {
+                            Icon(Icons.Filled.Search, contentDescription = "Buscar películas")
+                        }
                         IconButton(onClick = { viewModel.refresh(); flyoutVisible = true }) {
                             Icon(Icons.Filled.Refresh, contentDescription = "Actualizar")
                         }

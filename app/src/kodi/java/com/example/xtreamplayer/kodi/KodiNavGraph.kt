@@ -23,6 +23,7 @@ import com.example.xtreamplayer.ui.intro.IntroScreen
 import com.example.xtreamplayer.ui.player.MiniPlayerOverlay
 import com.example.xtreamplayer.ui.player.MiniPlayerState
 import com.example.xtreamplayer.ui.player.PlayerScreen
+import com.example.xtreamplayer.ui.search.SearchScope
 import com.example.xtreamplayer.ui.search.SearchScreen
 import com.example.xtreamplayer.ui.settings.SettingsScreen
 import java.net.URLDecoder
@@ -37,7 +38,7 @@ private object KodiRoutes {
     const val MOVIES = "movies"
     const val SERIES = "series"
     const val FAVORITES = "favorites"
-    const val SEARCH = "search"
+    const val SEARCH = "search?scope={scope}"
     const val SETTINGS = "settings"
     const val PLAYER = "player/{title}/{url}"
     const val MOVIE_INFO = "movieInfo/{id}/{title}/{categoryId}"
@@ -45,6 +46,7 @@ private object KodiRoutes {
 
     private fun enc(value: String?) = URLEncoder.encode(value ?: "", "UTF-8")
 
+    fun search(scope: SearchScope = SearchScope.ALL) = "search?scope=${scope.name}"
     fun intro(username: String) = "intro/${enc(username)}"
     fun player(title: String, url: String) = "player/${enc(title)}/${enc(url)}"
     fun movieInfo(id: String, title: String, categoryId: String?) = "movieInfo/${enc(id)}/${enc(title)}/${enc(categoryId)}"
@@ -103,7 +105,7 @@ fun KodiNavGraph(repository: XtreamRepository) {
                                 KodiSection.MOVIES -> KodiRoutes.MOVIES
                                 KodiSection.SERIES -> KodiRoutes.SERIES
                                 KodiSection.FAVORITES -> KodiRoutes.FAVORITES
-                                KodiSection.SEARCH -> KodiRoutes.SEARCH
+                                KodiSection.SEARCH -> KodiRoutes.search()
                                 KodiSection.SETTINGS -> KodiRoutes.SETTINGS
                             }
                         )
@@ -118,9 +120,15 @@ fun KodiNavGraph(repository: XtreamRepository) {
                     }
                 )
             }
-            composable(KodiRoutes.LIVE) { KodiLiveScreen(repository, onPlay = play, onBack = back) }
-            composable(KodiRoutes.MOVIES) { KodiMoviesScreen(repository, onOpenMovie = openMovie, onBack = back) }
-            composable(KodiRoutes.SERIES) { KodiSeriesScreen(repository, onOpenSeries = openSeries, onBack = back) }
+            composable(KodiRoutes.LIVE) {
+                KodiLiveScreen(repository, onPlay = play, onOpenSearch = { navController.navigate(KodiRoutes.search(SearchScope.LIVE)) }, onBack = back)
+            }
+            composable(KodiRoutes.MOVIES) {
+                KodiMoviesScreen(repository, onOpenMovie = openMovie, onOpenSearch = { navController.navigate(KodiRoutes.search(SearchScope.VOD)) }, onBack = back)
+            }
+            composable(KodiRoutes.SERIES) {
+                KodiSeriesScreen(repository, onOpenSeries = openSeries, onOpenSearch = { navController.navigate(KodiRoutes.search(SearchScope.SERIES)) }, onBack = back)
+            }
             composable(KodiRoutes.FAVORITES) {
                 KodiFavoritesScreen(repository, onPlay = play, onOpenMovie = openMovie, onOpenSeries = openSeries, onBack = back)
             }
@@ -128,9 +136,15 @@ fun KodiNavGraph(repository: XtreamRepository) {
             composable(KodiRoutes.GUIDE) {
                 Box(Modifier.fillMaxSize().systemBarsPadding()) { GuideScreen(repository, onPlay = play) }
             }
-            composable(KodiRoutes.SEARCH) {
+            composable(
+                route = KodiRoutes.SEARCH,
+                arguments = listOf(navArgument("scope") { type = NavType.StringType; defaultValue = SearchScope.ALL.name })
+            ) { entry ->
+                val scope = runCatching { SearchScope.valueOf(entry.arguments?.getString("scope") ?: SearchScope.ALL.name) }
+                    .getOrDefault(SearchScope.ALL)
                 SearchScreen(
                     repository = repository,
+                    scope = scope,
                     onPlay = play,
                     onOpenSeries = openSeries,
                     onOpenMovie = openMovie,

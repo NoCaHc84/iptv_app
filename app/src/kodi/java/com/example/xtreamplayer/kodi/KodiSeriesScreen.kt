@@ -35,8 +35,10 @@ import com.example.xtreamplayer.ui.common.favoritesCategory
 import com.example.xtreamplayer.ui.common.rememberCategoryGate
 import com.example.xtreamplayer.ui.common.isFavoritesCategory
 import com.example.xtreamplayer.ui.common.isRecentlyViewedCategory
+import com.example.xtreamplayer.ui.common.isSearchCategory
 import com.example.xtreamplayer.ui.common.recentlyViewedCategory
 import com.example.xtreamplayer.ui.common.rememberSettingsRepository
+import com.example.xtreamplayer.ui.common.searchCategory
 import com.example.xtreamplayer.ui.player.AutoplayState
 import com.example.xtreamplayer.ui.player.ZapState
 import com.example.xtreamplayer.ui.series.SeriesViewModel
@@ -45,6 +47,7 @@ import com.example.xtreamplayer.ui.series.SeriesViewModel
 fun KodiSeriesScreen(
     repository: XtreamRepository,
     onOpenSeries: (seriesId: String, title: String, categoryId: String?) -> Unit,
+    onOpenSearch: () -> Unit = {},
     onBack: () -> Unit
 ) {
     LaunchedEffect(Unit) { ZapState.clear(); AutoplayState.clear() }
@@ -64,7 +67,7 @@ fun KodiSeriesScreen(
 
     val realCategories = (categoriesState as? UiState.Success)?.data
     val folders = remember(realCategories, favoritesLabel, recentLabel) {
-        listOf(favoritesCategory(favoritesLabel), recentlyViewedCategory(recentLabel)) + realCategories.orEmpty()
+        listOf(searchCategory("Buscar"), favoritesCategory(favoritesLabel), recentlyViewedCategory(recentLabel)) + realCategories.orEmpty()
     }
     val openCategory: (Category) -> Unit = { category ->
         seriesIndex = 0
@@ -74,7 +77,10 @@ fun KodiSeriesScreen(
             else -> viewModel.selectCategory(category)
         }
     }
-    val gate = rememberCategoryGate(realCategories, openCategory)
+    val categoryGate = rememberCategoryGate(realCategories, openCategory)
+    val gate: (Category) -> Unit = { category ->
+        if (category.isSearchCategory) onOpenSearch() else categoryGate(category)
+    }
 
     BackHandler(enabled = selectedCategory != null) { viewModel.clearCategorySelection() }
 

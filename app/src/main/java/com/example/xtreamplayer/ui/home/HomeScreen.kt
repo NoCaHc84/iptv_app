@@ -30,6 +30,7 @@ import com.example.xtreamplayer.ui.favorites.FavoritesScreen
 import com.example.xtreamplayer.ui.guide.GuideScreen
 import com.example.xtreamplayer.ui.live.LiveScreen
 import com.example.xtreamplayer.ui.player.MiniPlayerState
+import com.example.xtreamplayer.ui.search.SearchScope
 import com.example.xtreamplayer.ui.series.SeriesScreen
 import com.example.xtreamplayer.ui.vod.VodScreen
 import kotlinx.coroutines.launch
@@ -66,7 +67,7 @@ fun HomeScreen(
     onOpenSeries: (seriesId: String, title: String, categoryId: String?) -> Unit,
     onOpenMovie: (movieId: String, title: String, categoryId: String?) -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenSearch: () -> Unit,
+    onOpenSearch: (SearchScope) -> Unit,
     onLoggedOut: () -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -87,7 +88,7 @@ fun HomeScreen(
             selectedIndex = selectedTab,
             onSelect = { selectedTab = it },
             footer = {
-                IconButton(onClick = onOpenSearch) {
+                IconButton(onClick = { onOpenSearch(SearchScope.ALL) }) {
                     Icon(Icons.Filled.Search, contentDescription = "Buscar")
                 }
                 IconButton(onClick = onOpenSettings) {
@@ -99,7 +100,7 @@ fun HomeScreen(
             }
         )
         Box(Modifier.weight(1f).fillMaxHeight()) {
-            HomeTabContent(HomeTab.entries[selectedTab], repository, onPlay, onOpenSeries, onOpenMovie)
+            HomeTabContent(HomeTab.entries[selectedTab], repository, onPlay, onOpenSeries, onOpenMovie, onOpenSearch)
         }
     }
 }
@@ -110,14 +111,15 @@ private fun HomeTabContent(
     repository: XtreamRepository,
     onPlay: (title: String, url: String) -> Unit,
     onOpenSeries: (seriesId: String, title: String, categoryId: String?) -> Unit,
-    onOpenMovie: (movieId: String, title: String, categoryId: String?) -> Unit
+    onOpenMovie: (movieId: String, title: String, categoryId: String?) -> Unit,
+    onOpenSearch: (SearchScope) -> Unit
 ) {
     when (tab) {
         HomeTab.HOME -> DashboardScreen(repository, onPlay, onOpenSeries, onOpenMovie)
         HomeTab.FAVORITES -> FavoritesScreen(repository, onPlay, onOpenSeries, onOpenMovie)
-        HomeTab.LIVE -> LiveScreen(repository, onPlay)
+        HomeTab.LIVE -> LiveScreen(repository, onPlay, onOpenSearch = { onOpenSearch(SearchScope.LIVE) })
         HomeTab.GUIDE -> GuideScreen(repository, onPlay)
-        HomeTab.MOVIES -> VodScreen(repository, onPlay)
-        HomeTab.SERIES -> SeriesScreen(repository, onPlay)
+        HomeTab.MOVIES -> VodScreen(repository, onPlay, onOpenSearch = { onOpenSearch(SearchScope.VOD) })
+        HomeTab.SERIES -> SeriesScreen(repository, onPlay, onOpenSearch = { onOpenSearch(SearchScope.SERIES) })
     }
 }

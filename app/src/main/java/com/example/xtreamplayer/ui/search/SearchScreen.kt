@@ -45,9 +45,13 @@ import com.example.xtreamplayer.ui.common.tvFocusableClickable
 import com.example.xtreamplayer.ui.player.AutoplayState
 import com.example.xtreamplayer.ui.player.ZapState
 
+/** Which catalog(s) a search screen covers — lets each section (TV/Movies/Series) open search pre-scoped to just itself, while Home still opens it covering everything. */
+enum class SearchScope { ALL, LIVE, VOD, SERIES }
+
 @Composable
 fun SearchScreen(
     repository: XtreamRepository,
+    scope: SearchScope = SearchScope.ALL,
     onPlay: (title: String, url: String) -> Unit,
     onOpenSeries: (seriesId: String, title: String, categoryId: String?) -> Unit,
     onOpenMovie: (movieId: String, title: String, categoryId: String?) -> Unit,
@@ -60,6 +64,25 @@ fun SearchScreen(
     val loadState by viewModel.loadState.collectAsState()
     val gatedPlay = rememberGatedPlay(onPlay)
 
+    val showLive = scope == SearchScope.ALL || scope == SearchScope.LIVE
+    val showMovies = scope == SearchScope.ALL || scope == SearchScope.VOD
+    val showSeries = scope == SearchScope.ALL || scope == SearchScope.SERIES
+    val scopedEmpty = (!showLive || results.live.isEmpty()) &&
+        (!showMovies || results.movies.isEmpty()) &&
+        (!showSeries || results.series.isEmpty())
+    val placeholder = when (scope) {
+        SearchScope.LIVE -> "Buscar canales…"
+        SearchScope.VOD -> "Buscar películas…"
+        SearchScope.SERIES -> "Buscar series…"
+        SearchScope.ALL -> "Buscar canales, películas, series…"
+    }
+    val emptyQueryHint = when (scope) {
+        SearchScope.LIVE -> "Escribí para buscar entre tus canales"
+        SearchScope.VOD -> "Escribí para buscar entre tus películas"
+        SearchScope.SERIES -> "Escribí para buscar entre tus series"
+        SearchScope.ALL -> "Escribí para buscar en tus canales, películas y series"
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -67,7 +90,7 @@ fun SearchScreen(
                     OutlinedTextField(
                         value = query,
                         onValueChange = viewModel::onQueryChange,
-                        placeholder = { Text("Buscar canales, películas, series…") },
+                        placeholder = { Text(placeholder) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -84,11 +107,11 @@ fun SearchScreen(
             when {
                 loadState is UiState.Loading || loadState is UiState.Error ->
                     StateContent(loadState, onRetry = viewModel::loadCatalog) {}
-                query.isBlank() -> CenteredHint("Escribí para buscar en tus canales, películas y series")
-                results.isEmpty -> CenteredHint("Sin resultados para \"$query\"")
+                query.isBlank() -> CenteredHint(emptyQueryHint)
+                scopedEmpty -> CenteredHint("Sin resultados para \"$query\"")
                 else -> LazyColumn {
-                    if (results.live.isNotEmpty()) {
-                        item { SectionTitle("En vivo") }
+                    if (showLive && results.live.isNotEmpty()) {
+                        if (scope == SearchScope.ALL) item { SectionTitle("En vivo") }
                         items(results.live, key = { "live:${it.streamId}" }) { stream ->
                             LiveResultRow(
                                 stream = stream,
@@ -100,8 +123,8 @@ fun SearchScreen(
                             )
                         }
                     }
-                    if (results.movies.isNotEmpty()) {
-                        item { SectionTitle("Películas") }
+                    if (showMovies && results.movies.isNotEmpty()) {
+                        if (scope == SearchScope.ALL) item { SectionTitle("Películas") }
                         item {
                             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp)) {
                                 items(results.movies, key = { "movie:${it.streamId}" }) { movie ->
@@ -117,8 +140,8 @@ fun SearchScreen(
                             }
                         }
                     }
-                    if (results.series.isNotEmpty()) {
-                        item { SectionTitle("Series") }
+                    if (showSeries && results.series.isNotEmpty()) {
+                        if (scope == SearchScope.ALL) item { SectionTitle("Series") }
                         item {
                             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp)) {
                                 items(results.series, key = { "series:${it.seriesId}" }) { series ->
