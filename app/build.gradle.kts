@@ -13,7 +13,12 @@ android {
 
     defaultConfig {
         applicationId = "com.example.xtreamplayer"
-        minSdk = 24
+        // Compose's own floor is 21, but androidx.media3:media3-exoplayer-hls
+        // requires 23 (it uses APIs that don't exist on 21/22) — forcing it
+        // lower via tools:overrideLibrary risks HLS playback failing at
+        // runtime on those versions, so 23 (Android 6.0) is the real floor
+        // for "support older TVs" here.
+        minSdk = 23
         targetSdk = 34
         versionCode = 2
         versionName = "1.0.1"
