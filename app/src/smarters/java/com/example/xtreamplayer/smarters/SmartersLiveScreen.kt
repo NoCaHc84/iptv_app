@@ -88,6 +88,7 @@ fun SmartersLiveScreen(
     val viewModel: LiveViewModel = viewModel(factory = ViewModelFactory { LiveViewModel(repository, settingsRepository) })
     val categoriesState by viewModel.categories.collectAsState()
     val streamsState by viewModel.streams.collectAsState()
+    val allChannels by viewModel.allChannels.collectAsState()
     val selectedCategory by viewModel.selectedCategory.collectAsState()
     val favoriteIds by viewModel.favoriteIds.collectAsState()
     val epgState by viewModel.epg.collectAsState()
@@ -125,15 +126,20 @@ fun SmartersLiveScreen(
     BackHandler(enabled = compact && compactShowChannels) { compactShowChannels = false }
 
     val channels = (streamsState as? UiState.Success)?.data.orEmpty()
-    val shown = remember(channels, filter) {
-        if (filter.isBlank()) channels else channels.filter { it.name.contains(filter.trim(), ignoreCase = true) }
+    // A non-blank filter searches every channel in every category, not just whichever
+    // folder happens to be open — loaded once, lazily, the first time it's needed.
+    LaunchedEffect(filter.isNotBlank()) { if (filter.isNotBlank()) viewModel.loadAllChannelsIfNeeded() }
+    val searching = filter.isNotBlank()
+    val shown = remember(channels, allChannels, filter) {
+        if (filter.isBlank()) channels else allChannels.filter { it.name.contains(filter.trim(), ignoreCase = true) }
     }
-    val preview = channels.firstOrNull { it.streamId == previewId }
+    val preview = channels.firstOrNull { it.streamId == previewId } ?: allChannels.firstOrNull { it.streamId == previewId }
     LaunchedEffect(previewId) { previewId?.let { viewModel.loadEpg(it) } }
 
     val goFullScreen: (LiveStream) -> Unit = { stream ->
-        ZapState.channels = channels.map { ZapChannel(it.name, viewModel.streamUrl(it)) }
-        ZapState.currentIndex = channels.indexOfFirst { it.streamId == stream.streamId }
+        val zapSource = if (searching) allChannels else channels
+        ZapState.channels = zapSource.map { ZapChannel(it.name, viewModel.streamUrl(it)) }
+        ZapState.currentIndex = zapSource.indexOfFirst { it.streamId == stream.streamId }
         AutoplayState.clear()
         viewModel.recordRecentlyViewed(stream)
         onPlay(stream.name, viewModel.streamUrl(stream))
@@ -144,7 +150,10 @@ fun SmartersLiveScreen(
     }
     val select: (LiveStream) -> Unit = { stream ->
         val fullScreen = compact || stream.streamId == previewId
-        val needsPin = selectedCategory?.isSyntheticFolder == true && settings.pinEnabled &&
+        // Searching mixes channels from every category (including adult ones), same as the
+        // synthetic Favorites/Recently-viewed folders — gate per item rather than relying on
+        // whatever real category happens to still be "selected" underneath.
+        val needsPin = (searching || selectedCategory?.isSyntheticFolder == true) && settings.pinEnabled &&
             isAdultStream(stream.categoryId, stream.name) && !PinGraceState.isValid()
         if (needsPin) {
             pinError = null

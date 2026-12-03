@@ -50,8 +50,19 @@ class VodViewModel(
         .map { list -> list.filter { it.type == FavoriteType.VOD }.map { it.id }.toSet() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
+    private val _allMovies = MutableStateFlow<List<VodStream>>(emptyList())
+    /** Every movie across every category, for a search box that shouldn't be limited to whichever folder happens to be open. Fetched once, lazily. */
+    val allMovies: StateFlow<List<VodStream>> = _allMovies.asStateFlow()
+
     init {
         loadCategories()
+    }
+
+    fun loadAllMoviesIfNeeded() {
+        if (_allMovies.value.isNotEmpty()) return
+        viewModelScope.launch {
+            repository.getVodStreams(null).onSuccess { _allMovies.value = it }
+        }
     }
 
     fun toggleFavorite(movie: VodStream) {

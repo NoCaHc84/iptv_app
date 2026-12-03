@@ -50,8 +50,19 @@ class SeriesViewModel(
         .map { list -> list.filter { it.type == FavoriteType.SERIES }.map { it.id }.toSet() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
+    private val _allSeries = MutableStateFlow<List<Series>>(emptyList())
+    /** Every series across every category, for a search box that shouldn't be limited to whichever folder happens to be open. Fetched once, lazily. */
+    val allSeries: StateFlow<List<Series>> = _allSeries.asStateFlow()
+
     init {
         loadCategories()
+    }
+
+    fun loadAllSeriesIfNeeded() {
+        if (_allSeries.value.isNotEmpty()) return
+        viewModelScope.launch {
+            repository.getSeries(null).onSuccess { _allSeries.value = it }
+        }
     }
 
     fun toggleFavorite(series: Series) {

@@ -40,11 +40,15 @@ fun SmartersMoviesScreen(
     val viewModel: VodViewModel = viewModel(factory = ViewModelFactory { VodViewModel(repository, settingsRepository) })
     val categoriesState by viewModel.categories.collectAsState()
     val streamsState by viewModel.streams.collectAsState()
+    val allMovies by viewModel.allMovies.collectAsState()
     val selectedCategory by viewModel.selectedCategory.collectAsState()
     val favoriteIds by viewModel.favoriteIds.collectAsState()
     val favoritesLabel = stringResource(R.string.nav_favorites)
     val recentLabel = stringResource(R.string.nav_recently_viewed)
     var filter by rememberSaveable { mutableStateOf("") }
+    // A non-blank filter searches every movie in every category, not just whichever folder
+    // happens to be open — loaded once, lazily, the first time it's needed.
+    LaunchedEffect(filter.isNotBlank()) { if (filter.isNotBlank()) viewModel.loadAllMoviesIfNeeded() }
 
     val real = (categoriesState as? UiState.Success)?.data
     val folders = remember(real, favoritesLabel, recentLabel) {
@@ -65,7 +69,14 @@ fun SmartersMoviesScreen(
 
     // Movies whose list didn't carry them keep the full VodStream for the detail lookup.
     val movies = (streamsState as? UiState.Success)?.data.orEmpty()
-    val entries: UiState<List<CatalogEntry>> = when (val s = streamsState) {
+    val searching = filter.isNotBlank()
+    // Whichever list is actually on screen right now — the open folder, or every movie while searching.
+    val lookupMovies = if (searching) allMovies else movies
+    val entries: UiState<List<CatalogEntry>> = if (searching) {
+        UiState.Success(allMovies.map {
+            CatalogEntry(it.streamId, it.name, viewModel.iconUrl(it.streamIcon), ratingLabel(it.rating), it.streamId in favoriteIds)
+        })
+    } else when (val s = streamsState) {
         is UiState.Success -> UiState.Success(s.data.map {
             CatalogEntry(it.streamId, it.name, viewModel.iconUrl(it.streamIcon), ratingLabel(it.rating), it.streamId in favoriteIds)
         })
@@ -85,10 +96,10 @@ fun SmartersMoviesScreen(
         filter = filter,
         onFilterChange = { filter = it },
         onOpen = { entry ->
-            val movie: VodStream? = movies.firstOrNull { it.streamId == entry.id }
+            val movie: VodStream? = lookupMovies.firstOrNull { it.streamId == entry.id }
             onOpenMovie(entry.id, entry.title, movie?.categoryId)
         },
-        onToggleFavorite = { entry -> movies.firstOrNull { it.streamId == entry.id }?.let(viewModel::toggleFavorite) },
+        onToggleFavorite = { entry -> lookupMovies.firstOrNull { it.streamId == entry.id }?.let(viewModel::toggleFavorite) },
         onBack = onBack
     )
 }
@@ -104,11 +115,15 @@ fun SmartersSeriesScreen(
     val viewModel: SeriesViewModel = viewModel(factory = ViewModelFactory { SeriesViewModel(repository, settingsRepository) })
     val categoriesState by viewModel.categories.collectAsState()
     val seriesState by viewModel.seriesList.collectAsState()
+    val allSeries by viewModel.allSeries.collectAsState()
     val selectedCategory by viewModel.selectedCategory.collectAsState()
     val favoriteIds by viewModel.favoriteIds.collectAsState()
     val favoritesLabel = stringResource(R.string.nav_favorites)
     val recentLabel = stringResource(R.string.nav_recently_viewed)
     var filter by rememberSaveable { mutableStateOf("") }
+    // A non-blank filter searches every series in every category, not just whichever folder
+    // happens to be open — loaded once, lazily, the first time it's needed.
+    LaunchedEffect(filter.isNotBlank()) { if (filter.isNotBlank()) viewModel.loadAllSeriesIfNeeded() }
 
     val real = (categoriesState as? UiState.Success)?.data
     val folders = remember(real, favoritesLabel, recentLabel) {
@@ -127,7 +142,14 @@ fun SmartersSeriesScreen(
     }
 
     val seriesList = (seriesState as? UiState.Success)?.data.orEmpty()
-    val entries: UiState<List<CatalogEntry>> = when (val s = seriesState) {
+    val searching = filter.isNotBlank()
+    // Whichever list is actually on screen right now — the open folder, or every series while searching.
+    val lookupSeries = if (searching) allSeries else seriesList
+    val entries: UiState<List<CatalogEntry>> = if (searching) {
+        UiState.Success(allSeries.map {
+            CatalogEntry(it.seriesId, it.name, viewModel.iconUrl(it.cover), ratingLabel(it.rating), it.seriesId in favoriteIds)
+        })
+    } else when (val s = seriesState) {
         is UiState.Success -> UiState.Success(s.data.map {
             CatalogEntry(it.seriesId, it.name, viewModel.iconUrl(it.cover), ratingLabel(it.rating), it.seriesId in favoriteIds)
         })
@@ -147,10 +169,10 @@ fun SmartersSeriesScreen(
         filter = filter,
         onFilterChange = { filter = it },
         onOpen = { entry ->
-            val series: Series? = seriesList.firstOrNull { it.seriesId == entry.id }
+            val series: Series? = lookupSeries.firstOrNull { it.seriesId == entry.id }
             onOpenSeries(entry.id, entry.title, series?.categoryId)
         },
-        onToggleFavorite = { entry -> seriesList.firstOrNull { it.seriesId == entry.id }?.let(viewModel::toggleFavorite) },
+        onToggleFavorite = { entry -> lookupSeries.firstOrNull { it.seriesId == entry.id }?.let(viewModel::toggleFavorite) },
         onBack = onBack
     )
 }

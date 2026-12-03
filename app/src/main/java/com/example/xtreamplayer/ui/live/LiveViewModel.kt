@@ -45,8 +45,19 @@ class LiveViewModel(
         .map { list -> list.filter { it.type == FavoriteType.LIVE }.map { it.id }.toSet() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
+    private val _allChannels = MutableStateFlow<List<LiveStream>>(emptyList())
+    /** Every channel across every category, for a search box that shouldn't be limited to whichever folder happens to be open. Fetched once, lazily. */
+    val allChannels: StateFlow<List<LiveStream>> = _allChannels.asStateFlow()
+
     init {
         loadCategories()
+    }
+
+    fun loadAllChannelsIfNeeded() {
+        if (_allChannels.value.isNotEmpty()) return
+        viewModelScope.launch {
+            repository.getLiveStreams(null).onSuccess { _allChannels.value = it }
+        }
     }
 
     fun toggleFavorite(stream: LiveStream) {
