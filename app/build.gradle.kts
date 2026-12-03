@@ -3,12 +3,13 @@ import java.util.Properties
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 android {
     namespace = "com.example.xtreamplayer"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.example.xtreamplayer"
@@ -107,10 +108,6 @@ android {
         buildConfig = true
     }
 
-    composeOptions {
-        kotlinCompilerExtensionVersion = "1.5.14"
-    }
-
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -149,10 +146,17 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.6.0")
 
     // Media playback (ExoPlayer / Media3) — handles live HLS/TS streams
-    implementation("androidx.media3:media3-exoplayer:1.4.0")
-    implementation("androidx.media3:media3-exoplayer-hls:1.4.0")
-    implementation("androidx.media3:media3-ui:1.4.0")
-    implementation("androidx.media3:media3-datasource-okhttp:1.4.0")
+    implementation("androidx.media3:media3-exoplayer:1.11.1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.11.1")
+    implementation("androidx.media3:media3-ui:1.11.1")
+    implementation("androidx.media3:media3-datasource-okhttp:1.11.1")
+
+    // FFmpeg software decoders for Media3: a lot of Xtream panels send
+    // AC3/EAC3 audio, and plenty of Android devices either lack a hardware
+    // decoder for it or only have a passthrough-only one that stays silent
+    // without an HDMI AV receiver attached. This extension gives ExoPlayer a
+    // real decode path so audio doesn't silently drop on those streams.
+    implementation("io.github.anilbeesetti:nextlib-media3ext:1.11.1-0.19.0")
 
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")

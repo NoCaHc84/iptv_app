@@ -19,6 +19,7 @@ import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import com.example.xtreamplayer.data.remote.NetworkModule
+import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
 
 /**
  * One place for how every player in the app (full screen, live preview,
@@ -31,7 +32,14 @@ import com.example.xtreamplayer.data.remote.NetworkModule
  * - MPEG-TS extractor flags that let live .ts streams start on non-IDR
  *   keyframes instead of sitting black until the next IDR;
  * - decoder fallback, for TV boxes whose primary hardware decoder refuses
- *   a stream (black screen otherwise).
+ *   a stream (black screen otherwise);
+ * - FFmpeg software decoders (NextRenderersFactory, EXTENSION_RENDERER_MODE_PREFER)
+ *   ahead of platform ones: a lot of Xtream panels send AC3/EAC3 audio, and
+ *   plenty of devices either have no hardware decoder for it or only a
+ *   passthrough-only one that reports as working but outputs silence
+ *   without an HDMI AV receiver attached — video plays, no sound, no error.
+ *   Preferring the FFmpeg path sidesteps that instead of hoping the
+ *   platform decoder it finds actually produces audio.
  *
  * The stalled-connection side (a panel that stops sending without closing
  * the socket) is handled by the media OkHttp client's read timeout in
@@ -68,7 +76,9 @@ object PlaybackTuning {
         val mediaSourceFactory = DefaultMediaSourceFactory(OkHttpDataSource.Factory(NetworkModule.mediaOkHttpClient), extractors)
             .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(LOADER_RETRIES))
 
-        val renderers = DefaultRenderersFactory(context).setEnableDecoderFallback(true)
+        val renderers = NextRenderersFactory(context)
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+            .setEnableDecoderFallback(true)
 
         return ExoPlayer.Builder(context, renderers)
             .setLoadControl(loadControl)
