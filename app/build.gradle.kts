@@ -78,6 +78,14 @@ android {
             applicationIdSuffix = ".v3"
             versionName = "3.0.1"
         }
+        // v4 — dark purple "streaming hub" look (clock/logo/tabs top bar,
+        // utility rail, big live preview over a grouped channel list),
+        // ("NXP 4", ".v4" suffix, installs alongside v1/v2/v3).
+        create("nova") {
+            dimension = "skin"
+            applicationIdSuffix = ".v4"
+            versionName = "4.0.1"
+        }
         create("full") {
             dimension = "distribution"
             buildConfigField("boolean", "IS_DEMO_BUILD", "false")

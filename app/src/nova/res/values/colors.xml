@@ -1,0 +1,5 @@
+<resources>
+    <!-- Deep purple, so v4 is distinguishable from v1/v2/v3 at a glance (launcher + splash). -->
+    <color name="ic_launcher_background">#1A0B2E</color>
+    <color name="bg_deep">#0B0612</color>
+</resources>
