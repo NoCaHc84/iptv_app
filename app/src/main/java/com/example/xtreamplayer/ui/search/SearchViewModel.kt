@@ -52,10 +52,14 @@ class SearchViewModel(private val repository: XtreamRepository) : ViewModel() {
         if (q.isBlank()) {
             SearchResults()
         } else {
+            // Some Xtream panels list the same stream/series under more than one
+            // category, so the full catalog can contain duplicate ids — dedupe
+            // here or the results list crashes (LazyColumn/Row require unique
+            // keys per item).
             SearchResults(
-                live = live.filter { it.name.contains(q, ignoreCase = true) }.take(MAX_RESULTS_PER_SECTION),
-                movies = movies.filter { it.name.contains(q, ignoreCase = true) }.take(MAX_RESULTS_PER_SECTION),
-                series = series.filter { it.name.contains(q, ignoreCase = true) }.take(MAX_RESULTS_PER_SECTION)
+                live = live.filter { it.name.contains(q, ignoreCase = true) }.distinctBy { it.streamId }.take(MAX_RESULTS_PER_SECTION),
+                movies = movies.filter { it.name.contains(q, ignoreCase = true) }.distinctBy { it.streamId }.take(MAX_RESULTS_PER_SECTION),
+                series = series.filter { it.name.contains(q, ignoreCase = true) }.distinctBy { it.seriesId }.take(MAX_RESULTS_PER_SECTION)
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchResults())
