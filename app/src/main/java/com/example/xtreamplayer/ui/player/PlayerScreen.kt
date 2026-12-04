@@ -7,7 +7,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,6 +65,7 @@ import com.example.xtreamplayer.data.local.LiveStreamFormat
 import com.example.xtreamplayer.data.local.WatchType
 import com.example.xtreamplayer.data.repository.XtreamRepository
 import com.example.xtreamplayer.ui.common.rememberSettingsRepository
+import com.example.xtreamplayer.ui.common.tvFocusableClickable
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -650,7 +650,7 @@ private fun SettingsMenuRow(icon: ImageVector, label: String, onClick: () -> Uni
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .tvFocusableClickable(onClick = onClick)
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -761,13 +761,18 @@ private fun TrackPickerDialog(
 
 @Composable
 private fun TrackRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    // The RadioButton's own onClick is left null so the Row (via
+    // tvFocusableClickable) is the only D-pad focus stop per line — having
+    // both focusable made the remote's focus order skip around the dialog
+    // instead of moving row by row.
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .tvFocusableClickable(onClick = onClick)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        RadioButton(selected = selected, onClick = onClick)
+        RadioButton(selected = selected, onClick = null)
         Text(label, modifier = Modifier.padding(start = 4.dp))
     }
 }
