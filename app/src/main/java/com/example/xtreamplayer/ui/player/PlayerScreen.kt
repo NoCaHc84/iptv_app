@@ -307,6 +307,38 @@ fun PlayerScreen(
         }
     }
 
+    // Frozen-frame watchdog: a corrupt/dropped TS packet can leave the
+    // decoder stuck on the same frame while ExoPlayer still reports
+    // STATE_READY/isPlaying, so the buffering-based watchdog above never
+    // fires — this instead polls whether playback position is actually
+    // advancing, independent of playbackState.
+    LaunchedEffect(exoPlayer) {
+        var lastPosition = -1L
+        var stuckSinceMs = -1L
+        while (true) {
+            kotlinx.coroutines.delay(PlaybackTuning.FROZEN_FRAME_POLL_INTERVAL_MS)
+            if (exoPlayer.isPlaying && errorMessage == null) {
+                val position = exoPlayer.currentPosition
+                if (position == lastPosition) {
+                    if (stuckSinceMs == -1L) {
+                        stuckSinceMs = System.currentTimeMillis()
+                    } else if (System.currentTimeMillis() - stuckSinceMs >= PlaybackTuning.FROZEN_FRAME_TIMEOUT_MS) {
+                        stuckSinceMs = -1L
+                        lastPosition = -1L
+                        handleFailure("La imagen se congeló")
+                        continue
+                    }
+                } else {
+                    stuckSinceMs = -1L
+                }
+                lastPosition = position
+            } else {
+                lastPosition = -1L
+                stuckSinceMs = -1L
+            }
+        }
+    }
+
     val audioOptions = trackOptionsFor(tracks, C.TRACK_TYPE_AUDIO)
     val subtitleOptions = trackOptionsFor(tracks, C.TRACK_TYPE_TEXT)
     val subtitlesActive = subtitleOptions.any { it.isSelected }

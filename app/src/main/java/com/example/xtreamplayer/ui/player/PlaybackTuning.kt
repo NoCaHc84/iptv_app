@@ -119,6 +119,35 @@ object PlaybackTuning {
         val stallCheck = Runnable {
             if (player.playbackState == Player.STATE_BUFFERING && player.playWhenReady) reload.run()
         }
+        // Frozen-frame watchdog: polls whether playback position is
+        // actually advancing, independent of playbackState (see
+        // FROZEN_FRAME_TIMEOUT_MS for why STATE-based detection misses this).
+        var lastPosition = -1L
+        var stuckSinceMs = -1L
+        val frozenFrameCheck = object : Runnable {
+            override fun run() {
+                if (player.isPlaying) {
+                    val position = player.currentPosition
+                    if (position == lastPosition) {
+                        if (stuckSinceMs == -1L) {
+                            stuckSinceMs = android.os.SystemClock.uptimeMillis()
+                        } else if (android.os.SystemClock.uptimeMillis() - stuckSinceMs >= FROZEN_FRAME_TIMEOUT_MS) {
+                            stuckSinceMs = -1L
+                            lastPosition = -1L
+                            reload.run()
+                        }
+                    } else {
+                        stuckSinceMs = -1L
+                    }
+                    lastPosition = position
+                } else {
+                    lastPosition = -1L
+                    stuckSinceMs = -1L
+                }
+                handler.postDelayed(this, FROZEN_FRAME_POLL_INTERVAL_MS)
+            }
+        }
+        handler.post(frozenFrameCheck)
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
@@ -149,6 +178,18 @@ object PlaybackTuning {
 
     /** Buffering longer than this (with the user wanting playback) counts as a stall. */
     const val STALL_TIMEOUT_MS = 12_000L
+
+    /** Poll interval for the frozen-frame watchdog (see [attachAutoRecover] and PlayerScreen). */
+    const val FROZEN_FRAME_POLL_INTERVAL_MS = 2_000L
+
+    /**
+     * A corrupt/dropped TS packet can leave the decoder stuck on the same
+     * frame while ExoPlayer still reports STATE_READY/isPlaying — the
+     * buffering-based stall watchdog never sees that, since playbackState
+     * never changes, so playback position itself has to be polled instead.
+     * Position frozen this long while supposedly playing counts as a stall.
+     */
+    const val FROZEN_FRAME_TIMEOUT_MS = 8_000L
 
     /** First start of a stream gets more slack: slow panels can take a while to answer. */
     const val FIRST_START_TIMEOUT_MS = 20_000L
