@@ -69,8 +69,12 @@ fun CategoryFlyout(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.5f))
-                .clickable(onClick = onDismiss)
+                // focusProperties must come before the focusable modifier it
+                // targets — placed after clickable (as it was) it configures
+                // no node, so this fillMaxSize scrim stayed focusable and
+                // grabbed the D-pad's initial focus instead of the flyout.
                 .focusProperties { canFocus = false }
+                .clickable(onClick = onDismiss)
         ) {
             AnimatedVisibility(
                 visible = visible,
@@ -82,11 +86,11 @@ fun CategoryFlyout(
                         .width(280.dp)
                         .fillMaxHeight()
                         .background(MaterialTheme.colorScheme.surface)
+                        .focusProperties { canFocus = false }
                         // A real (enabled) no-op click handler, so taps on the
                         // panel are consumed here instead of falling through
                         // to the scrim's onDismiss behind it.
                         .clickable(onClick = {})
-                        .focusProperties { canFocus = false }
                 ) {
                     Text(
                         "Carpetas",
