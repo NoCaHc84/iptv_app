@@ -17,7 +17,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.xtreamplayer.data.repository.XtreamRepository
+import com.example.xtreamplayer.ui.common.tvFocusableClickable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.videolan.libvlc.LibVLC
@@ -236,9 +236,14 @@ fun VlcPlayerScreen(
                 .padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver", tint = Color.White)
-            }
+            // Icon + tvFocusableClickable (not IconButton) so a D-pad-focused
+            // button over the video is actually visible to the remote user.
+            Icon(
+                Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = "Volver",
+                tint = Color.White,
+                modifier = Modifier.tvFocusableClickable(onClick = onBack).padding(12.dp)
+            )
             Text(
                 title,
                 color = Color.White,
@@ -246,12 +251,15 @@ fun VlcPlayerScreen(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
             )
-            IconButton(onClick = {
-                audioTracks = mediaPlayer.audioTracks?.toList().orEmpty()
-                showAudioPicker = true
-            }) {
-                Icon(Icons.Filled.Audiotrack, contentDescription = "Audio", tint = Color.White)
-            }
+            Icon(
+                Icons.Filled.Audiotrack,
+                contentDescription = "Audio",
+                tint = Color.White,
+                modifier = Modifier.tvFocusableClickable(onClick = {
+                    audioTracks = mediaPlayer.audioTracks?.toList().orEmpty()
+                    showAudioPicker = true
+                }).padding(12.dp)
+            )
         }
     }
 

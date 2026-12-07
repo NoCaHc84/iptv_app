@@ -29,7 +29,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -537,9 +536,16 @@ fun PlayerScreen(
                     .padding(16.dp)
                     .background(Color.Black.copy(alpha = 0.45f))
             ) {
-                IconButton(onClick = handleBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver", tint = Color.White)
-                }
+                // Icon + tvFocusableClickable (not IconButton) so a D-pad-focused
+                // button over the video is actually visible — IconButton's
+                // default ripple indication doesn't show up reliably there,
+                // which read as "the remote can't reach this button" before.
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Volver",
+                    tint = Color.White,
+                    modifier = Modifier.tvFocusableClickable(onClick = handleBack).padding(12.dp)
+                )
             }
         }
 
@@ -554,9 +560,12 @@ fun PlayerScreen(
                     .padding(16.dp)
                     .background(Color.Black.copy(alpha = 0.45f))
             ) {
-                IconButton(onClick = { showSettingsMenu = true }) {
-                    Icon(Icons.Filled.Settings, contentDescription = "Ajustes del reproductor", tint = Color.White)
-                }
+                Icon(
+                    Icons.Filled.Settings,
+                    contentDescription = "Ajustes del reproductor",
+                    tint = Color.White,
+                    modifier = Modifier.tvFocusableClickable(onClick = { showSettingsMenu = true }).padding(12.dp)
+                )
             }
         }
 
