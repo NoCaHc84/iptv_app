@@ -1,6 +1,7 @@
 package com.example.xtreamplayer.ui.player
 
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -80,8 +81,8 @@ private const val MAX_LIVE_RETRIES = 12
 private const val CONTROLS_HIDE_DELAY_MS = 5_000L
 private const val MAX_VOD_RETRIES = 6
 
-/** How often playback position is checkpointed to disk for "resume playback". */
-private const val WATCH_PROGRESS_SAVE_INTERVAL_MS = 10_000L
+/** How often playback position is checkpointed to disk for "resume playback". Also used by [VlcPlayerScreen]. */
+internal const val WATCH_PROGRESS_SAVE_INTERVAL_MS = 10_000L
 private const val AUTOPLAY_COUNTDOWN_SECONDS = 10
 
 private data class TrackOption(
@@ -108,7 +109,8 @@ private data class TrackOption(
 private val MOVIE_URL_PATTERN = Regex("/movie/[^/]+/[^/]+/([^./]+)\\.")
 private val EPISODE_URL_PATTERN = Regex("/series/[^/]+/[^/]+/([^./]+)\\.")
 
-private fun parseWatchKey(url: String): Pair<WatchType, String>? {
+/** Also used by [VlcPlayerScreen] — same URL shapes regardless of playback engine. */
+internal fun parseWatchKey(url: String): Pair<WatchType, String>? {
     MOVIE_URL_PATTERN.find(url)?.let { return WatchType.VOD to it.groupValues[1] }
     EPISODE_URL_PATTERN.find(url)?.let { return WatchType.EPISODE to it.groupValues[1] }
     return null
@@ -121,6 +123,15 @@ fun PlayerScreen(
     repository: XtreamRepository,
     onBack: () -> Unit
 ) {
+    // Media3/ExoPlayer itself only supports API 23+ (see the minSdk comment
+    // in build.gradle.kts) — everything below this point in this function
+    // constructs ExoPlayer objects, so older devices are routed to the
+    // separate libVLC-based screen instead of ever reaching that code.
+    if (Build.VERSION.SDK_INT < 23) {
+        VlcPlayerScreen(title, streamUrl, repository, onBack)
+        return
+    }
+
     val context = LocalContext.current
     var currentTitle by remember { mutableStateOf(title) }
     var currentUrl by remember { mutableStateOf(streamUrl) }
@@ -791,8 +802,9 @@ private fun TrackPickerDialog(
     )
 }
 
+/** Also reused by [VlcPlayerScreen]'s audio-track picker — signature is engine-agnostic. */
 @Composable
-private fun TrackRow(label: String, selected: Boolean, onClick: () -> Unit) {
+internal fun TrackRow(label: String, selected: Boolean, onClick: () -> Unit) {
     // The RadioButton's own onClick is left null so the Row (via
     // tvFocusableClickable) is the only D-pad focus stop per line — having
     // both focusable made the remote's focus order skip around the dialog

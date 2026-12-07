@@ -13,12 +13,16 @@ android {
 
     defaultConfig {
         applicationId = "com.example.xtreamplayer"
-        // Compose's own floor is 21, but androidx.media3:media3-exoplayer-hls
-        // requires 23 (it uses APIs that don't exist on 21/22) — forcing it
-        // lower via tools:overrideLibrary risks HLS playback failing at
-        // runtime on those versions, so 23 (Android 6.0) is the real floor
-        // for "support older TVs" here.
-        minSdk = 23
+        // 21 is Compose's own floor. androidx.media3:media3-exoplayer-hls
+        // (and Media3/ExoPlayer in general, per Google's own supported-devices
+        // table) only supports 23+, so below that this app never touches
+        // Media3 at all — PlayerScreen/LiveChannelPreview/MiniPlayerOverlay
+        // branch on Build.VERSION.SDK_INT and use a libVLC-based playback
+        // path instead (see VlcPlayerScreen.kt), which VideoLAN's own libvlc
+        // 3.x line still supports well below 21. The manifest's
+        // tools:overrideLibrary for media3-exoplayer-hls is what lets this
+        // minSdk coexist with that library's own declared floor of 23.
+        minSdk = 21
         targetSdk = 34
         versionCode = 2
         versionName = "1.0.1"
@@ -170,6 +174,13 @@ dependencies {
     // without an HDMI AV receiver attached. This extension gives ExoPlayer a
     // real decode path so audio doesn't silently drop on those streams.
     implementation("io.github.anilbeesetti:nextlib-media3ext:1.11.1-0.19.0")
+
+    // Playback engine for devices below API 23, where Media3/ExoPlayer itself
+    // isn't supported (see the minSdk comment above) — VLC 3.x's native
+    // decoders/demuxers cover much older Android than Media3 does, at the
+    // cost of a separate, simpler playback path (VlcPlayerScreen.kt) instead
+    // of sharing all of PlayerScreen's Media3-based UI.
+    implementation("org.videolan.android:libvlc-all:3.7.6")
 
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")

@@ -3,6 +3,7 @@ package com.example.xtreamplayer.ui.live
 import com.example.xtreamplayer.ui.player.PlaybackTuning
 import com.example.xtreamplayer.ui.player.keepScreenOnWhilePlaying
 import android.net.Uri
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -76,28 +77,43 @@ fun LiveChannelPreview(
             return@Box
         }
 
-        val context = LocalContext.current
-        val exoPlayer = remember(streamUrl) {
-            PlaybackTuning.create(context, lightweight = true)
-                .apply {
-                    setMediaItem(MediaItem.fromUri(Uri.parse(streamUrl)))
-                    playWhenReady = true
-                    prepare()
-                }
-        }
-        DisposableEffect(exoPlayer) {
-            val detach = PlaybackTuning.attachAutoRecover(exoPlayer, streamUrl)
-            onDispose {
-                detach()
-                exoPlayer.release()
+        // Media3/ExoPlayer only supports API 23+ (see the minSdk comment in
+        // build.gradle.kts) — below that, skip the live decode here rather
+        // than adding a second libVLC preview player; the full-screen
+        // VlcPlayerScreen (reached via onExpand) is the one path old devices
+        // need to actually work, not this always-on muted preview tile.
+        if (Build.VERSION.SDK_INT < 23) {
+            if (iconUrl != null) {
+                AsyncImage(
+                    model = iconUrl,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize().padding(48.dp)
+                )
             }
-        }
+        } else {
+            val context = LocalContext.current
+            val exoPlayer = remember(streamUrl) {
+                PlaybackTuning.create(context, lightweight = true)
+                    .apply {
+                        setMediaItem(MediaItem.fromUri(Uri.parse(streamUrl)))
+                        playWhenReady = true
+                        prepare()
+                    }
+            }
+            DisposableEffect(exoPlayer) {
+                val detach = PlaybackTuning.attachAutoRecover(exoPlayer, streamUrl)
+                onDispose {
+                    detach()
+                    exoPlayer.release()
+                }
+            }
 
-        AndroidView(
-            factory = { PlayerView(it).apply { player = exoPlayer; useController = false; keepScreenOnWhilePlaying(exoPlayer) } },
-            update = { it.player = exoPlayer },
-            modifier = Modifier.fillMaxSize()
-        )
+            AndroidView(
+                factory = { PlayerView(it).apply { player = exoPlayer; useController = false; keepScreenOnWhilePlaying(exoPlayer) } },
+                update = { it.player = exoPlayer },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
 
         Row(
             verticalAlignment = Alignment.CenterVertically,

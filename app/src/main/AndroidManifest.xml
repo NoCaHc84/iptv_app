@@ -1,8 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- media3-exoplayer-hls declares minSdk 23 in its own manifest — true for
+         ExoPlayer/Media3 itself (Google's own supported-devices table puts
+         basic playback at API 23 too, not just HLS). We still allow installs
+         down to 21 because devices below 23 are routed to a separate libVLC
+         playback path (see Build.VERSION.SDK_INT checks in PlayerScreen,
+         LiveChannelPreview, MiniPlayerOverlay) that never constructs Media3
+         objects, so this override is safe: ExoPlayer code simply never runs
+         on those OS versions. -->
+    <uses-sdk tools:overrideLibrary="androidx.media3.exoplayer,androidx.media3.exoplayer.hls,androidx.media3.ui,androidx.media3.datasource.okhttp,androidx.media3.common,androidx.media3.extractor,androidx.media3.database,androidx.media3.decoder,androidx.media3.datasource,androidx.media3.container,io.github.anilbeesetti.nextlib.media3ext" />
 
     <!-- The app runs fine without a touchscreen or a D-pad/remote; declaring
          both as optional is what lets it install and show up on Android TV
