@@ -14,6 +14,19 @@ import java.util.concurrent.TimeUnit
  */
 object NetworkModule {
 
+    // A lot of resold/anti-leech Xtream panels whitelist known player
+    // User-Agents (VLC chief among them) and silently reject or redirect
+    // anything else — including a bare client library UA like OkHttp's own
+    // default ("okhttp/4.x"), which looks to the panel like a scraper, not a
+    // player. Masquerading as VLC (the single most universally whitelisted
+    // IPTV client) fixes panels that work in third-party apps but not here,
+    // without needing anything panel-specific.
+    private const val USER_AGENT = "VLC/3.0.20 LibVLC/3.0.20"
+
+    private val userAgentInterceptor = okhttp3.Interceptor { chain ->
+        chain.proceed(chain.request().newBuilder().header("User-Agent", USER_AGENT).build())
+    }
+
     val json: Json = Json {
         ignoreUnknownKeys = true
         isLenient = true
@@ -28,6 +41,7 @@ object NetworkModule {
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .writeTimeout(20, TimeUnit.SECONDS)
+        .addInterceptor(userAgentInterceptor)
         .addInterceptor(loggingInterceptor)
         .build()
 
@@ -42,6 +56,7 @@ object NetworkModule {
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(15, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
+        .addInterceptor(userAgentInterceptor)
         .build()
 
     // Retrofit requires a base URL even though every call overrides it with
