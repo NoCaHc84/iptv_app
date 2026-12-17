@@ -37,9 +37,15 @@ object NetworkModule {
         level = HttpLoggingInterceptor.Level.BASIC
     }
 
+    // Some resold/multi-reseller-chain Xtream panels take a long time to
+    // answer player_api.php — the panel itself may re-validate the account
+    // against an upstream provider on every login instead of just checking
+    // its own DB. A user hit "el servidor tardó demasiado" on a panel that
+    // logs in fine (just slowly) in another player, so the old 15s/20s here
+    // was too tight for a slow-but-working panel, not just a dead one.
     val okHttpClient: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(45, TimeUnit.SECONDS)
         .writeTimeout(20, TimeUnit.SECONDS)
         .addInterceptor(userAgentInterceptor)
         .addInterceptor(loggingInterceptor)
