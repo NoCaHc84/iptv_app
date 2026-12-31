@@ -61,8 +61,14 @@ class DashboardViewModel(
             val limit = settingsRepository.settingsFlow.first().recentlyAddedLimit
             repository.getVodStreams(null)
                 .onSuccess { list ->
+                    // Panels commonly cross-list the same movie under several
+                    // categories — querying with no category filter returns
+                    // every one of those duplicates, which crashes the
+                    // LazyRow below (Compose requires a unique key per item).
                     _recentMovies.value = UiState.Success(
-                        list.sortedByDescending { it.added?.toLongOrNull() ?: 0L }.take(limit)
+                        list.distinctBy { it.streamId }
+                            .sortedByDescending { it.added?.toLongOrNull() ?: 0L }
+                            .take(limit)
                     )
                 }
                 .onFailure { _recentMovies.value = UiState.Error(it.message ?: "Error al cargar películas recientes") }
@@ -70,7 +76,9 @@ class DashboardViewModel(
             repository.getSeries(null)
                 .onSuccess { list ->
                     _recentSeries.value = UiState.Success(
-                        list.sortedByDescending { it.added?.toLongOrNull() ?: 0L }.take(limit)
+                        list.distinctBy { it.seriesId }
+                            .sortedByDescending { it.added?.toLongOrNull() ?: 0L }
+                            .take(limit)
                     )
                 }
                 .onFailure { _recentSeries.value = UiState.Error(it.message ?: "Error al cargar series recientes") }
