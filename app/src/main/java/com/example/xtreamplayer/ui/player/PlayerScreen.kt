@@ -44,6 +44,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -431,6 +433,16 @@ fun PlayerScreen(
     LaunchedEffect(interactionTick) {
         if (interactionTick > 0) playerViewRef?.showController()
     }
+    // Crossing D-pad focus from the native PlayerView into these overlaid
+    // Compose icons via Android's own focus-finder is unreliable — it mostly
+    // works with the device's own remote but routinely fails with keys
+    // relayed through HDMI-CEC from the TV's remote (different dispatch
+    // path/timing). Forcing focus onto the settings icon the moment the
+    // controls appear means reaching it never depends on that jump working.
+    val settingsFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(controlsVisible) {
+        if (controlsVisible) runCatching { settingsFocusRequester.requestFocus() }
+    }
     LaunchedEffect(interactionTick, controlsVisible, anyMenuOpen, isBuffering) {
         if (!controlsVisible || anyMenuOpen) return@LaunchedEffect
         kotlinx.coroutines.delay(CONTROLS_HIDE_DELAY_MS)
@@ -564,7 +576,10 @@ fun PlayerScreen(
                     Icons.Filled.Settings,
                     contentDescription = "Ajustes del reproductor",
                     tint = Color.White,
-                    modifier = Modifier.tvFocusableClickable(onClick = { showSettingsMenu = true }).padding(12.dp)
+                    modifier = Modifier
+                        .focusRequester(settingsFocusRequester)
+                        .tvFocusableClickable(onClick = { showSettingsMenu = true })
+                        .padding(12.dp)
                 )
             }
         }

@@ -29,6 +29,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,6 +81,16 @@ fun VlcPlayerScreen(
     var audioTracks by remember { mutableStateOf<List<MediaPlayer.TrackDescription>>(emptyList()) }
 
     BackHandler(onBack = onBack)
+
+    // This screen has no native PlayerView controller to steal D-pad focus,
+    // but nothing claims initial focus either — without this, the remote's
+    // first press (any kind, including a TV remote relayed through
+    // HDMI-CEC) can land nowhere. Forcing it onto the audio icon once, on
+    // launch, guarantees it's always reachable.
+    val audioFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        runCatching { audioFocusRequester.requestFocus() }
+    }
 
     val libVlc = remember { LibVLC(context, arrayListOf("--network-caching=1500")) }
     val mediaPlayer = remember { MediaPlayer(libVlc) }
@@ -255,10 +267,13 @@ fun VlcPlayerScreen(
                 Icons.Filled.Audiotrack,
                 contentDescription = "Audio",
                 tint = Color.White,
-                modifier = Modifier.tvFocusableClickable(onClick = {
-                    audioTracks = mediaPlayer.audioTracks?.toList().orEmpty()
-                    showAudioPicker = true
-                }).padding(12.dp)
+                modifier = Modifier
+                    .focusRequester(audioFocusRequester)
+                    .tvFocusableClickable(onClick = {
+                        audioTracks = mediaPlayer.audioTracks?.toList().orEmpty()
+                        showAudioPicker = true
+                    })
+                    .padding(12.dp)
             )
         }
     }
