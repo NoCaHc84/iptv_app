@@ -95,6 +95,15 @@ android {
             applicationIdSuffix = ".v4"
             versionName = "4.0.1"
         }
+        // v5 — warm "cinema" look: black background, gold accent, a single
+        // custom top bar (logo/tabs/search/favorites/settings/logout) over
+        // the existing shared Dashboard/Live/Vod/Series/Favorites screens
+        // ("NXP 5", ".v5" suffix, installs alongside v1/v2/v3/v4).
+        create("cinema") {
+            dimension = "skin"
+            applicationIdSuffix = ".v5"
+            versionName = "5.0.1"
+        }
         create("full") {
             dimension = "distribution"
             buildConfigField("boolean", "IS_DEMO_BUILD", "false")

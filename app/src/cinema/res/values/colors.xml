@@ -1,0 +1,5 @@
+<resources>
+    <!-- Warm black + gold, so v5 is distinguishable from v1-v4 at a glance (launcher + splash). -->
+    <color name="ic_launcher_background">#0A0806</color>
+    <color name="bg_deep">#0A0806</color>
+</resources>
